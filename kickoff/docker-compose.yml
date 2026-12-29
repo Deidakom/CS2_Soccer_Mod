@@ -3,6 +3,13 @@ services:
     build: ./auth
     image: kickoff-auth:latest
     container_name: kickoff-auth
+    security_opt: ["no-new-privileges:true"]
+    pids_limit: 128
+    mem_limit: 384m
+    cpus: 1.0
+    logging:
+      driver: json-file
+      options: {max-size: "5m", max-file: "3"}
     restart: unless-stopped
     environment:
       KICKOFF_ORIGIN: ${KICKOFF_ORIGIN:?Set KICKOFF_ORIGIN in .env}
@@ -27,6 +34,16 @@ services:
     # so only containers on this network can reach it - never publish this
     # service's port to the host or the internet.
     network_mode: host
+    user: "65532:65532"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    pids_limit: 64
+    mem_limit: 128m
+    cpus: 0.50
+    logging:
+      driver: json-file
+      options: {max-size: "5m", max-file: "3"}
     environment:
       RCON_HELPER_BIND: ${RCON_HELPER_BIND:-172.30.20.1}
       RCON_HELPER_PORT: ${RCON_HELPER_PORT:-8099}

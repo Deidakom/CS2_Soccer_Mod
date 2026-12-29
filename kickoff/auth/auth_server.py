@@ -51,6 +51,8 @@ DEFAULT_HALF_SECONDS = 600
 ALLOWED_HALF_SECONDS = (450, 600, 900)
 PROFILE_CACHE: dict[str, tuple[str, float]] = {}
 
+if RCON_HELPER_SECRET and (len(RCON_HELPER_SECRET) < 32 or RCON_HELPER_SECRET.encode() == SECRET):
+    raise SystemExit("Use a separate RCON secret of at least 32 characters")
 if len(SECRET) < 32:
     raise SystemExit("SESSION_SECRET must contain at least 32 characters")
 if not ORIGIN.startswith("https://"):
@@ -1460,6 +1462,9 @@ class KickoffHandler(BaseHTTPRequestHandler):
                 if recent and now - recent["created_at"] < 2:
                     self._json(HTTPStatus.TOO_MANY_REQUESTS, {"error": "chat_rate_limited"})
                     return
+                connection.execute("DELETE FROM cap_chat_messages WHERE created_at < ? OR id <= "
+                                   "(SELECT id FROM cap_chat_messages ORDER BY id DESC LIMIT 1 OFFSET 499)",
+                                   (now - 86400,))
                 cursor = connection.execute(
                     "INSERT INTO cap_chat_messages (steamid, display_name, message, created_at) VALUES (?, ?, ?, ?)",
                     (user["steamid"], user["name"], message, now),
