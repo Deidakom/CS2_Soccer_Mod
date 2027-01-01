@@ -268,6 +268,7 @@ def stop_match_commands(game: str) -> list[str]:
 
 
 class Handler(BaseHTTPRequestHandler):
+    timeout = 8
     server_version = "KICKOFF-RCON"
     sys_version = ""
 
@@ -350,6 +351,15 @@ class Handler(BaseHTTPRequestHandler):
 
 
 if __name__ == "__main__":
+    import ipaddress
+    if BIND_HOST != "172.30.20.1":
+        raise SystemExit("RCON requires the private kickoff gateway")
+    for host in (CS2_RCON_HOST, CSS_RCON_HOST):
+        if not ipaddress.ip_address(host).is_loopback:
+            raise SystemExit("RCON targets must be local")
+    passwords = [p for p in (CSS_RCON_PASSWORD, CS2_RCON_PASSWORD) if p]
+    if not passwords or any(len(p) < 16 or p == SHARED_SECRET for p in passwords):
+        raise SystemExit("Supply separate game credentials of at least 16 characters")
     server = ThreadingHTTPServer((BIND_HOST, BIND_PORT), Handler)
     print(f"KICKOFF RCON helper listening on {BIND_HOST}:{BIND_PORT}", flush=True)
     server.serve_forever()
