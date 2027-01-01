@@ -49,12 +49,13 @@ function clip(poly) {
       if (sa >= -1e-9) out.push(a);
       if ((sa >= -1e-9) !== (sb >= -1e-9)) { const t = sa / (sa - sb); out.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]); }
     }
-    p = out; if (p.length < 3) return null;
+    p = out.filter((q, idx) => { const prev = out[(idx + out.length - 1) % out.length]; return Math.hypot(q[0] - prev[0], q[1] - prev[1]) > 1e-4; });
+    if (p.length < 3) return null;
   }
   return p;
 }
 const ccw = (p) => { let a = 0; for (let i = 0; i < p.length; i++) { const q = p[(i + 1) % p.length]; a += p[i][0] * q[1] - q[0] * p[i][1]; } return a < 0 ? [...p].reverse() : p; };
-const floor = (material, poly, z = 0, tile = TILE) => { const p = ccw(poly); return face(material, p.map((q) => [q[0], q[1], z]), p.map((q) => [q[0] / tile, -q[1] / tile])); };
+const floor = (material, poly, z = 0, tile = TILE) => { const p = ccw(poly); return { material, pts: p.map((q) => [q[0], q[1], z]), uvs: p.map((q) => [q[0] / tile, -q[1] / tile]), n: [0, 0, 1] }; };
 const band = (v, w) => Math.floor(v / w) & 1;
 const designs = {
   // bands across the pitch, 166.4 wide
