@@ -57,7 +57,6 @@ public sealed partial class SoccerModMvpPlugin
     // side walls: [goal * 2 + (0 = -x, 1 = +x)]
     private readonly CDynamicProp?[] _netPocketSides = new CDynamicProp?[4];
     private readonly bool[] _netPocketSidesOut = new bool[2];
-    private double _netPocketBusyUntil;
     private readonly HashSet<uint> _netPocketBrushesOff = new();
     // 2026-09-28 owner video: with the pocket the map's net brushes were off
     // for good and the only collision was the pocket walls (the back one 39 u
@@ -74,7 +73,7 @@ public sealed partial class SoccerModMvpPlugin
 
     // True while (and shortly after) the plugin moves a ball in a net, so the
     // wall assist and the ground bounce do not add their own rebound on top.
-    private bool NetPocketBusy => Server.TickedTime < _netPocketBusyUntil;
+    private bool NetPocketBusy(CPhysicsPropMultiplayer ball) => Server.TickedTime < State(ball).NetBusyUntil;
 
     private void NetPocketOnLoad()
     {
@@ -240,8 +239,8 @@ public sealed partial class SoccerModMvpPlugin
     // visible net so the ball can sink in, and the map's net brushes are off.
     // While goal g's pocket is on, players are kept on their side of the visible
     // net (in the goal or out of it; decided when they are clearly on one side).
-    private readonly HashSet<int>[] _netPocketPlayersIn = { new(), new() };
-    private const float NetPlayerHalf = 16f, NetPlayerHeight = 72f;
+    private readonly HashSet<uint>[] _netPocketPlayersIn = { new(), new() };
+    private const float NetPlayerHalf = 16f;
 
     private void NetPocketKeepPlayers(int g, float side, NetGoals goals)
     {
@@ -253,15 +252,18 @@ public sealed partial class SoccerModMvpPlugin
             var z = o.Z - goals.FloorZ;
             var ax = MathF.Abs(lx);
             // centre's signed distance past the slanted back net (outward +)
-            var zc = z + NetPlayerHeight * 0.5f;
+            var bottom = pawn.Collision.Mins.Z;
+            var top = pawn.Collision.Maxs.Z;
+            if (!float.IsFinite(top - bottom) || top <= bottom) continue;
+            var zc = z + (top + bottom) * 0.5f;
             var back = (ly - DynNetBotDepth) * DynNetBackNy + (zc - DynNetBot) * DynNetBackNz;
-            var reach = NetPlayerHalf * DynNetBackNy + NetPlayerHeight * 0.5f * DynNetBackNz; // box support along the normal
+            var reach = NetPlayerHalf * DynNetBackNy + (top - bottom) * 0.5f * DynNetBackNz; // box support along the normal
             var set = _netPocketPlayersIn[g];
-            if (ly > 0f && ax < DynNetHalf && back < 0f && z < DynNetTop) set.Add(player.Slot);
-            else if (ly < -24f || ax > DynNetHalf + 64f || back > 80f || z > DynNetTop + 40f) { set.Remove(player.Slot); continue; }
+            if (ly > 0f && ax < DynNetHalf && back < 0f && z < DynNetTop) set.Add(pawn.EntityHandle.Raw);
+            else if (ly < -24f || ax > DynNetHalf + 64f || back > 80f || z > DynNetTop + 40f) { set.Remove(pawn.EntityHandle.Raw); continue; }
             if (ly <= -NetPlayerHalf || z > DynNetTop || ax > DynNetHalf + NetPocketSideShell + NetPlayerHalf || back > NetPocketShell + reach) continue;
             float nlx = lx, nly = ly;
-            if (set.Contains(player.Slot))
+            if (set.Contains(pawn.EntityHandle.Raw))
             {
                 if (ax + NetPlayerHalf > DynNetHalf) nlx = MathF.CopySign(DynNetHalf - NetPlayerHalf, lx);
                 if (back + reach > 0f) nly = ly - (back + reach) / DynNetBackNy;
@@ -275,8 +277,9 @@ public sealed partial class SoccerModMvpPlugin
             if (nlx == lx && nly == ly) continue;
             var pos = new Vector(goals.Cx + side * nlx, goals.Cy + side * (nly + goals.LineY), o.Z);
             var v = pawn.AbsVelocity;
-            var vx = nlx != lx ? 0f : v.X;
-            var vy = nly != ly ? 0f : v.Y;
+            // Preserve a keeper's movement away from the contact and along the net.
+            var vx = BallContactMath.SeparatingSpeed(v.X, pos.X - o.X);
+            var vy = BallContactMath.SeparatingSpeed(v.Y, pos.Y - o.Y);
             pawn.Teleport(pos, null, new Vector(vx, vy, v.Z));
         }
     }
@@ -375,7 +378,7 @@ public sealed partial class SoccerModMvpPlugin
             // right behind it jittered - one resting at the floor behind the net
             // is off the panel (no previous depth) and was taken for one from
             // inside, so the spring acted on it from outside.
-            if (!track.InPocket[index] && !_netPocketEntered[g].Contains(ball.Index)) continue;
+            if (!track.InPocket[index] && !_netPocketEntered[g].Contains(ball.EntityHandle.Raw)) continue;
             if (best < 0 || depth > bestDepth)
             {
                 best = p; bestDepth = depth; bestU = u; bestV = v; nX = px; nY = py; nZ = pz;
@@ -433,7 +436,7 @@ public sealed partial class SoccerModMvpPlugin
         var contact = State(ball);
         contact.Curve = 0;
         contact.LastWall = Server.TickedTime;
-        _netPocketBusyUntil = Server.TickedTime + 0.4;
+        contact.NetBusyUntil = Server.TickedTime + 0.4;
         return true;
     }
 

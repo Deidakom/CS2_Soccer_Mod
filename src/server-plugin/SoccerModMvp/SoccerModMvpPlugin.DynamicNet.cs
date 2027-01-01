@@ -39,7 +39,7 @@ public sealed partial class SoccerModMvpPlugin
     private int _dynamicNetHits;
 
     // Motion of one ball as the nets see it (every playable ball: match,
-    // training, cannon - review 2026-09-28), keyed by entity index.
+    // training, cannon - review 2026-09-28), keyed by handle, including serial number.
     private sealed class NetBallTrack
     {
         public double LastShed; // last push off the back net from outside
@@ -78,12 +78,13 @@ public sealed partial class SoccerModMvpPlugin
         {
             Array.Clear(_dynamicNets);
             _dynamicNetsKey = null;
-            _netBallTracks.Clear();
+            ResetNetTracking();
             AddTimer(1.0f, () => DynamicNetEnsure("map_start"), TimerFlags.STOP_ON_MAPCHANGE);
             AddTimer(2.0f, () => DynamicNetEnsure("maintenance"), TimerFlags.REPEAT | TimerFlags.STOP_ON_MAPCHANGE);
         });
         RegisterEventHandler<EventRoundStart>((_, _) =>
         {
+            ResetNetTracking();
             Server.NextFrame(() => DynamicNetEnsure("round_start"));
             return HookResult.Continue;
         });
@@ -157,8 +158,18 @@ public sealed partial class SoccerModMvpPlugin
 
     private string? _dynamicNetsKey;
 
+    private void ResetNetTracking()
+    {
+        _netBallTracks.Clear();
+        foreach (var set in _netPocketEntered) set.Clear();
+        foreach (var set in _netPocketPlayersIn) set.Clear();
+        Array.Fill(_dynamicNetLastHit, -1.0);
+        Array.Clear(_dynamicNetLastSpeed);
+    }
+
     private void DynamicNetRemove()
     {
+        ResetNetTracking();
         foreach (var net in _dynamicNets) if (net is { IsValid: true }) net.Remove();
         Array.Clear(_dynamicNets);
         _dynamicNetsKey = null;
@@ -247,10 +258,10 @@ public sealed partial class SoccerModMvpPlugin
                     var behindBackNet = (ly - DynNetBotDepth) * DynNetBackNy + (bz - DynNetBot) * DynNetBackNz >= -2.0f;
                     var core = ly > 0.0f && ly < DynNetBotDepth && ax < DynNetHalf - 2f && bz < DynNetTop && !behindBackNet;
                     var zone = ly > 0.0f && ly < DynNetBotDepth + 40f && ax < DynNetHalf + 40f && bz < DynNetTop + 20f;
-                    if (core) _netPocketEntered[g].Add(b.Ball.Index); else if (!zone) _netPocketEntered[g].Remove(b.Ball.Index);
-                    if (zone && _netPocketEntered[g].Contains(b.Ball.Index)) inside = true;
+                    if (core) _netPocketEntered[g].Add(b.Ball.EntityHandle.Raw); else if (!zone) _netPocketEntered[g].Remove(b.Ball.EntityHandle.Raw);
+                    if (zone && _netPocketEntered[g].Contains(b.Ball.EntityHandle.Raw)) inside = true;
                 }
-                _netPocketEntered[g].RemoveWhere(id => !balls.Any(bb => bb.Ball.Index == id));
+                _netPocketEntered[g].RemoveWhere(id => !balls.Any(bb => bb.Ball.EntityHandle.Raw == id));
                 NetPocketUpdateSides(g, inside);
                 if (_netPocketCollisionOn[g] == true) NetPocketKeepPlayers(g, side, goals);
                 else _netPocketPlayersIn[g].Clear();
@@ -266,7 +277,7 @@ public sealed partial class SoccerModMvpPlugin
 
     private void DynamicNetTrackBall(CPhysicsPropMultiplayer ball, Vector origin, double now, bool pocket, NetGoals goals)
     {
-        if (!_netBallTracks.TryGetValue(ball.Index, out var track)) _netBallTracks[ball.Index] = track = new NetBallTrack();
+        if (!_netBallTracks.TryGetValue(ball.EntityHandle.Raw, out var track)) _netBallTracks[ball.EntityHandle.Raw] = track = new NetBallTrack();
         track.SeenAt = now;
         var pos = new Vector(origin.X, origin.Y, origin.Z);
         var prev = track.PrevPos;
@@ -307,7 +318,7 @@ public sealed partial class SoccerModMvpPlugin
                 var ospeed = MathF.Sqrt(vel.X * vel.X + vel.Y * vel.Y + vel.Z * vel.Z);
                 var ovn = side * vel.Y * DynNetBackNy + vel.Z * DynNetBackNz; // < 0: moving into the net
                 if (odist > 0.0f && odist < BallCollisionRadius + 3.0f && MathF.Abs(side * (pos.X - goals.Cx)) < DynNetHalf && oalong > -0.1f && oalong < 1.05f
-                    && ospeed < 260.0f && ovn > -200.0f && now - track.LastShed > 0.4 && !KnifeKickOwnsTick(ball) && !_netPocketEntered[g].Contains(ball.Index))
+                    && ospeed < 260.0f && ovn > -200.0f && now - track.LastShed > 0.4 && !KnifeKickOwnsTick(ball) && !_netPocketEntered[g].Contains(ball.EntityHandle.Raw))
                 {
                     track.LastShed = now;
                     ball.AcceptInput("Wake");

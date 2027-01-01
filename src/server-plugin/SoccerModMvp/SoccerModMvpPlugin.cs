@@ -168,6 +168,7 @@ public sealed partial class SoccerModMvpPlugin : BasePlugin
     // push starts. CS:S: running in at 250 u/s leaves the ball at 179 and the player at 47.
     // 0 = old: the player keeps his speed.
     private float _ballPushPlayerSlowdown;
+    private float _ballPushSmoothStart;
     private readonly Dictionary<int, (int Tick, System.Numerics.Vector3[] NewestFirst)> _pawnApproachSamples = new();
     // 2026-08-30: user wanted to push the ball harder by body contact -
     // raised both the transfer ratio and the speed cap 20%. Promoted to
@@ -777,9 +778,12 @@ public sealed partial class SoccerModMvpPlugin : BasePlugin
         NameTagsOnUnload();
         GrassOnUnload();
         BallShadowOnUnload();
+        BallSkinsOnUnload();
+        DynamicNetRemove();
         ClickMenuOnUnload();
         ClearSprintBars();
         MenuOnUnload();
+        KickFireClear();
         CssBallStop("unload");
         KickConeRemoveAll();
         ReleasePausedBall(false);
@@ -813,6 +817,7 @@ public sealed partial class SoccerModMvpPlugin : BasePlugin
         EndCelebration();
         MenuOnMapStart();
         TrainingOnMapStart();
+        KickFireClear();
         ClearHandlingState();
         _kickoffRestrictionActive = false;
         _capDraftCompleted = false;
@@ -934,6 +939,9 @@ public sealed partial class SoccerModMvpPlugin : BasePlugin
             return HookResult.Continue;
         }
 
+        _pawnApproachSamples.Remove(player.Slot);
+        _playersPushingBall.Remove(player.Slot);
+        foreach (var training in _trainingBalls.Values) training.PushingSlots.Remove(player.Slot);
         ResetSprint(player);
         HealthOnPlayerSpawn(player);
         WebsiteCapOnPlayerSpawn(player);
@@ -1142,7 +1150,7 @@ public sealed partial class SoccerModMvpPlugin : BasePlugin
         // CS:S ball (CssBall.cs): the helper swings the knife; only training balls keep the CS2 kick
         if (CssBallOnButtons(player, pressed)) return;
         // KickFeel.cs: a click whose kick already started with the knife's swing, one tick ago
-        if (KickFireOnButtons(player, pressed, released)) pressed &= ~(PlayerButtons.Attack | PlayerButtons.Attack2);
+        pressed &= ~KickFireOnButtons(player, pressed, released);
         if (_heldKnifeSwings.TryGetValue(player.Slot, out var held)
             && (released & (held.Mode == "primary" ? PlayerButtons.Attack : PlayerButtons.Attack2)) != 0)
         {
@@ -1342,12 +1350,32 @@ public sealed partial class SoccerModMvpPlugin : BasePlugin
                 }
             }
 
-            foreach (var (pastOrigin, age) in RewoundKickOrigins(player, candidate.Ball))
+            var eyeV3 = N(eyePosition);
+            var forwardV3 = N(forward);
+            var stab = kickInputMode == "secondary";
+            foreach (var segment in RewoundKickSegments(player, candidate.Ball, candidate.Origin))
             {
-                if (KickGeometry(pastOrigin, out var pastToBall, out var pastDistance, out var pastAimDot) is not null)
+                var hitU = KickCssArea
+                    ? KickSweep.FirstCssSegmentHit(eyeV3, forwardV3, segment.From, segment.To, BallCollisionRadius, stab)
+                    : KickSweep.FirstConeSegmentHit(eyeV3, forwardV3, yawRadians, segment.From, segment.To, _kickSurfaceReach, BallCollisionRadius, kickCone);
+                if (hitU is not { } u)
                 {
                     continue;
                 }
+
+                var pastOrigin = C(System.Numerics.Vector3.Lerp(segment.From, segment.To, u));
+                var pastToBall = new Vector(
+                    pastOrigin.X - eyePosition.X,
+                    pastOrigin.Y - eyePosition.Y,
+                    pastOrigin.Z - eyePosition.Z);
+                var pastDistance = VectorSpeed(pastToBall);
+                if (!float.IsFinite(pastDistance) || pastDistance <= 0.0001f)
+                {
+                    continue;
+                }
+
+                var pastAimDot = Dot(forward, pastToBall) / pastDistance;
+                var age = segment.FromAge + (segment.ToAge - segment.FromAge) * u;
 
                 // The newest position the player could have seen is the one
                 // closest to the live ball; older ones are not considered.
@@ -1692,6 +1720,7 @@ public sealed partial class SoccerModMvpPlugin : BasePlugin
         if (!thrusterApplied)
         {
             ball.Teleport(position: KickLeadPosition(player, ball, finalVelocity, target.IsMatchBall), velocity: finalVelocity);
+            SyncSampledBallVelocity(ball, finalVelocity);
             if (kickedFromFrozen) ReapplyKickAfterUnfreeze(ball, finalVelocity, "primary_kick");
         }
 
@@ -1943,6 +1972,7 @@ public sealed partial class SoccerModMvpPlugin : BasePlugin
         BeginKnifeBallContact(ball);
         ball.AcceptInput("Wake");
         ball.Teleport(velocity: finalVelocity);
+        SyncSampledBallVelocity(ball, finalVelocity);
         if (kickedFromFrozen) ReapplyKickAfterUnfreeze(ball, finalVelocity, "wall_pop_kick");
         PlayKickSound(ball);
         _lastAcceptedKickTimeBySlot[player.Slot] = now;
@@ -3599,8 +3629,8 @@ public sealed partial class SoccerModMvpPlugin : BasePlugin
             }
 
             if (target.IsMatchBall && !IsKickoffTouchAllowed(player)) continue;
-            var ballTopZ = origin.Z + BallCollisionRadius - BallPushFeetClearance;
-            if (playerOrigin.Z >= ballTopZ || playerOrigin.Z < origin.Z - BallPushHeightGate)
+            if (!BallContactMath.PushHeightOverlaps(origin.Z - playerOrigin.Z, BallCollisionRadius,
+                pawn.Collision.Mins.Z, pawn.Collision.Maxs.Z, BallPushFeetClearance, BallPushHeightGate))
             {
                 continue;
             }
@@ -3673,16 +3703,9 @@ public sealed partial class SoccerModMvpPlugin : BasePlugin
                 continue;
             }
 
-            var targetAlongDir = Math.Min(approachSpeed * _ballPushTransferRatio, _ballPushMaxSpeed);
-            var ballSpeed = VectorSpeed(inherited);
-            if (ballSpeed < BallPushKickstartSpeedThreshold)
-            {
-                // A dead/asleep ball's first nudge must never be weaker than
-                // an already-rolling ball's push, even though the engine's
-                // own collision response ate more of the player's speed on
-                // first contact (see comment on the consts above).
-                targetAlongDir = Math.Max(targetAlongDir, _ballPushMinSpeed);
-            }
+            var targetAlongDir = BallContactMath.PushTarget(approachSpeed, VectorSpeed(inherited),
+                _ballPushTransferRatio, _ballPushMaxSpeed, _ballPushMinSpeed,
+                BallPushKickstartSpeedThreshold, _ballPushSmoothStart >= .5f);
 
             var currentAlongDir = inherited.X * dirX + inherited.Y * dirY;
             if (currentAlongDir >= targetAlongDir)
@@ -3750,7 +3773,7 @@ public sealed partial class SoccerModMvpPlugin : BasePlugin
 
         if (simultaneous.Count > 0)
         {
-            NewBallContact(ball);
+            NewBallContact(ball, rewindTouchSlot: simultaneous.Count == 1 ? simultaneous[0].Slot : -1);
             SetBallVelocity(ball, C(BallContactMath.CombinePushes(N(inherited), simultaneous)));
         }
         pushing.IntersectWith(currentlyPushing);
@@ -3886,7 +3909,7 @@ public sealed partial class SoccerModMvpPlugin : BasePlugin
 
         if (!_wallAssistEnabled
             || _ball is not { IsValid: true }
-            || NetPocketBusy // the net pocket moves the ball (NetPocket.cs)
+            || NetPocketBusy(_ball) // the net pocket moves the ball (NetPocket.cs)
             || now - _lastWallAssistTime < WallAssistCooldownSeconds)
         {
             return;

@@ -57,7 +57,7 @@ test("a goal leaves the ball where it went in, keeps attribution and nobody dies
   assert.ok(!goal.includes("FreezeBallForPause()"), "the ball stays playable during the celebration");
   assert.ok(goal.indexOf("var scorerName =") >= 0 && goal.indexOf("var scorerName =") < goal.indexOf("StatsOnGoalScored("));
   assert.match(matchSource, /private bool _goalPunishEnabled;/);
-  assert.ok(matchSource.includes("if (_goalLocked) return; // ball left loose after a goal"));
+  assert.ok(matchSource.includes("if (!_kickoffRestrictionActive || _goalLocked) return;"));
   const config = readFileSync(new URL("../src/server-plugin/SoccerModMvp/SoccerModMvpPlugin.Config.cs", import.meta.url), "utf8");
   assert.ok(config.includes("_goalPunishEnabled = stored.GoalPunishOffMigrated && stored.GoalPunishEnabled;"));
   const round = mainSource.slice(mainSource.indexOf("private HookResult OnRoundStart"), mainSource.indexOf("private HookResult OnRoundStart") + 600);

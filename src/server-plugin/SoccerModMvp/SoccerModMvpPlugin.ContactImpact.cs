@@ -65,7 +65,7 @@ public sealed partial class SoccerModMvpPlugin
             { earliest = contact; first = player; }
         }
         if (first?.PlayerPawn.Value is not { IsValid: true } firstPawn || earliest is not { } impact) return;
-        NewBallContact(ball);
+        NewBallContact(ball, rewindTouchSlot: first.Slot);
         var pawnKey = firstPawn.EntityHandle.Raw;
         // 2026-09-24 owner: push once on the hit, then no "steamroller" while
         // the same ball keeps rolling into the player. Touches within the
@@ -88,7 +88,7 @@ public sealed partial class SoccerModMvpPlugin
             // Cushion once, preserving 20% relative momentum. No attachment,
             // ownership lock, secondary-click or sprint input override.
             _trapUntil[pawnKey] = now;
-            ball.Teleport(velocity: C(N(firstPawn.AbsVelocity) + (incoming - N(firstPawn.AbsVelocity)) * _trapRetention));
+            SetBallVelocity(ball, C(N(firstPawn.AbsVelocity) + (incoming - N(firstPawn.AbsVelocity)) * _trapRetention));
             RecordBallTouchIfMatch(first, ball, end);
             return;
         }

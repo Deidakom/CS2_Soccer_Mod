@@ -14,26 +14,12 @@ namespace SoccerModMvp;
 // tube of constant width that starts round the eye.
 internal static class CssKnifeArea
 {
-    internal const float SlashRange = 48.0f;
-    internal const float StabRange = 32.0f;
-    private static readonly V3 HullHalf = new(16.0f, 16.0f, 18.0f);
+    internal const float SlashRange = KickSweep.CssSlashRange;
+    internal const float StabRange = KickSweep.CssStabRange;
 
     // Does the swept box touch a ball (sphere) with its centre at `ball`?
-    internal static bool Reaches(V3 eye, V3 forward, V3 ball, float radius, bool stab)
-    {
-        var range = stab ? StabRange : SlashRange;
-        var limit = radius * radius;
-        // the distance from the ball to the box is convex along the sweep: a fine walk is exact enough
-        for (var t = 0.0f; t <= range; t += 0.5f)
-        {
-            var c = eye + forward * t;
-            var dx = MathF.Max(MathF.Abs(ball.X - c.X) - HullHalf.X, 0.0f);
-            var dy = MathF.Max(MathF.Abs(ball.Y - c.Y) - HullHalf.Y, 0.0f);
-            var dz = MathF.Max(MathF.Abs(ball.Z - c.Z) - HullHalf.Z, 0.0f);
-            if (dx * dx + dy * dy + dz * dz <= limit) return true;
-        }
-        return false;
-    }
+    internal static bool Reaches(V3 eye, V3 forward, V3 ball, float radius, bool stab) =>
+        KickSweep.CssReaches(eye, forward, ball, radius, stab);
 }
 
 // 2026-10-01 owner: two things about the moment of the kick.
@@ -151,25 +137,33 @@ public sealed partial class SoccerModMvpPlugin
         }
     }
 
-    // OnPlayerButtonsChanged: keeps track of the attack buttons. True: this press already started
-    // its kick when the knife swung, a tick ago - nothing left to do for it.
-    private bool KickFireOnButtons(CCSPlayerController player, PlayerButtons pressed, PlayerButtons released)
+    // OnPlayerButtonsChanged: keeps track of the attack buttons. Returns only the specific
+    // attack button whose kick already started at weapon_fire, so a simultaneous second button
+    // press on the same tick is never dropped.
+    private PlayerButtons KickFireOnButtons(CCSPlayerController player, PlayerButtons pressed, PlayerButtons released)
     {
         var down = _kickButtonsDown.GetValueOrDefault(player.Slot);
         _kickButtonsDown[player.Slot] = (down | (pressed & KickAttackButtons)) & ~(released & KickAttackButtons);
-        if ((pressed & KickAttackButtons) == 0) return false;
-        var done = _kickFireSwings.Remove(player.Slot, out var fired) && (pressed & fired.Button) != 0
-            && System.Diagnostics.Stopwatch.GetElapsedTime(fired.Stamp).TotalMilliseconds <= KickFireConfirmMs;
+        if ((pressed & KickAttackButtons) == 0) return (PlayerButtons)0;
+        var consumed = _kickFireSwings.Remove(player.Slot, out var fired) && (pressed & fired.Button) != 0
+            && System.Diagnostics.Stopwatch.GetElapsedTime(fired.Stamp).TotalMilliseconds <= KickFireConfirmMs
+            ? fired.Button : (PlayerButtons)0;
         if (_kickProbe)
             Logger.LogInformation("[SM2DIAG] kick_probe event=press slot={Slot} tick={Tick} ms={Ms:F1} pressed={Pressed} doneAtSwing={Done} ballDistance={Distance}",
-                player.Slot, Server.TickCount, KickProbeMs, (ulong)(pressed & KickAttackButtons), done, FormatNullable(GetBallDistance(player.PlayerPawn.Value)));
-        return done;
+                player.Slot, Server.TickCount, KickProbeMs, (ulong)(pressed & KickAttackButtons), consumed != 0, FormatNullable(GetBallDistance(player.PlayerPawn.Value)));
+        return consumed;
     }
 
     private void KickFireForget(int slot)
     {
         _kickButtonsDown.Remove(slot);
         _kickFireSwings.Remove(slot);
+    }
+
+    private void KickFireClear()
+    {
+        _kickButtonsDown.Clear();
+        _kickFireSwings.Clear();
     }
 
     // The geometry of a kick for one ball position (the same answer for the kick itself, the

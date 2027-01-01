@@ -29,7 +29,9 @@ test('team appearance applies uniform stock models before a replicated team tint
 
 test('football kits are a third model mode with per-kit paths and squad tracking', () => {
   assert.match(moduleSource, /public enum TeamModelMode/);
-  assert.match(moduleSource, /tm_leet\/tm_leet_variant/);
+  for (const role of ['home', 'away', 'gkhome', 'gkaway'])
+    assert.ok(moduleSource.includes('models/soccermod/kits_v2/kit_' + role + '.vmdl'));
+  assert.ok(moduleSource.includes('ResolveKitModel(KitHomeSide(team)'));
   assert.match(moduleSource, /css_sm2kit/);
   assert.match(moduleSource, /ResolveKitModel/);
   assert.match(moduleSource, /IsHomeSquad/);

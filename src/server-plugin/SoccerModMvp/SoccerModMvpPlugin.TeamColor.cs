@@ -117,6 +117,8 @@ public sealed partial class SoccerModMvpPlugin
     private static string? MapWorkshopId(string? mapName)
     {
         if (string.IsNullOrEmpty(mapName)) return null;
+        // A stale local copy or an empty cache must not reload the old stadium.
+        if (IsArenaMap(mapName)) return StadiumWorkshopId;
         foreach (var root in WorkshopContentRoots().Where(Directory.Exists))
         foreach (var dir in Directory.EnumerateDirectories(root))
         {
@@ -240,7 +242,11 @@ public sealed partial class SoccerModMvpPlugin
             var isGk = IsGkSlot(player.Slot, player.Team);
             var isHomeSquad = IsHomeSquad(player.Team);
             appliedModel = ResolveTeamModel(player.Team, isGk, out var usingKit);
-            if (appliedModel is not null)
+            // The spawn, round and appearance callbacks can overlap. Reuse the
+            // live skeleton on tint/legs changes, but repair an engine model reset.
+            if (appliedModel is not null && !string.Equals(
+                pawn.CBodyComponent?.SceneNode?.GetSkeletonInstance()?.ModelState.ModelName,
+                appliedModel, StringComparison.Ordinal))
             {
                 pawn.SetModel(appliedModel);
             }
@@ -416,7 +422,7 @@ public sealed partial class SoccerModMvpPlugin
 
     // True while the player's CURRENT team is the squad that started the
     // match as Home - i.e. it survives the halftime SwitchTeam swap, so a
-    // kit follows its squad instead of flipping sides with the map's raw
+    // jersey number follows its squad instead of flipping sides with raw
     // T/CT teams. Home is defined as "T before any swap" (matches how
     // _teamsSwapped is initialised in StartMatch/ResetMatchFlow).
     private bool IsHomeSquad(CsTeam team) => _teamsSwapped

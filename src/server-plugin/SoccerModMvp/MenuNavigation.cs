@@ -5,6 +5,10 @@ namespace SoccerModMvp;
 
 internal static class MenuText
 {
+    // Plain/HTML have no separate page counter. Keep within their line limit.
+    internal static string PageLabel(string label, int index, int total, bool classic) =>
+        classic || total <= 1 ? label : $"{label} ({index + 1}/{total})";
+
     // Dynamic menu text (player, clan, team, ban and preset names) is placed
     // inside PrintToCenterHtml markup. Escape only the characters the markup
     // gives meaning to; every other character (umlauts, emoji) stays as typed.
@@ -57,4 +61,25 @@ internal sealed class MenuPageMemory
     }
 
     internal void Clear() => _trail.Clear();
+}
+
+// Pair only the radio and bound copies of one physical press.
+internal sealed class MenuKeyHistory
+{
+    private readonly Dictionary<int, (int Number, string Source, double Time)> _last = new();
+
+    internal bool Repeated(int slot, int number, string source, double now)
+    {
+        if (_last.TryGetValue(slot, out var last) && last.Number == number && last.Source != source
+            && now >= last.Time && now - last.Time < 0.2)
+        {
+            _last.Remove(slot);
+            return true;
+        }
+        _last[slot] = (number, source, now);
+        return false;
+    }
+
+    internal void Remove(int slot) => _last.Remove(slot);
+    internal void Clear() => _last.Clear();
 }

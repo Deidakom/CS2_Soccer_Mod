@@ -26,10 +26,12 @@ public sealed partial class SoccerModMvpPlugin
         public float LastKickQuality;
         public Vector? PreKickVelocity;
         public int LastContactTick = -1000;
+        public RewindBarrier Rewind = RewindBarrier.Empty;
         public double RollStart = -1;
         public float RollInitialSpeed;
         public readonly Queue<Vector> History = new();
         public double LastWall = -1;
+        public double NetBusyUntil;
         public int SettleTicks;
         public bool Settled;
         public System.Numerics.Quaternion? PreviousRotation;
@@ -128,10 +130,16 @@ public sealed partial class SoccerModMvpPlugin
             training.PreviousImpactVelocity = null;
         }
     }
-    private void NewBallContact(CPhysicsPropMultiplayer ball)
+    private void NewBallContact(CPhysicsPropMultiplayer ball, int rewindTouchSlot = -1, bool blockRewind = true)
     {
-        State(ball).LastContactTick = Server.TickCount;
-        State(ball).RollStart = -1;
+        var contactState = State(ball);
+        contactState.LastContactTick = Server.TickCount;
+        if (blockRewind)
+        {
+            if (rewindTouchSlot >= 0) contactState.Rewind.RecordPlayerTouch(Server.TickCount, rewindTouchSlot);
+            else contactState.Rewind.BlockAll(Server.TickCount);
+        }
+        contactState.RollStart = -1;
         _rollingSamples.Remove(ball.EntityHandle.Raw);
         // Legacy callbacks must also expire on kicks, catches and pauses.
         if (ball.Index == _ball?.Index) { _wallAssistGeneration++; _recentBallVelocities.Clear(); }
@@ -220,7 +228,7 @@ public sealed partial class SoccerModMvpPlugin
     }
     private void TryApplySharedWallAssist(CPhysicsPropMultiplayer ball, Vector current, double now, ContactState state)
     {
-        if (NetPocketBusy) return; // the net pocket moves the ball (NetPocket.cs)
+        if (NetPocketBusy(ball)) return; // the net pocket moves the ball (NetPocket.cs)
         state.History.Enqueue(current);
         while (state.History.Count > WallAssistHistoryTicks)
         {

@@ -27,6 +27,29 @@ internal static class BallContactMath
 
     internal static float BodyContactApproach(float measured, float intentAlong, float minimum) =>
         intentAlong > .5f ? MathF.Max(measured, minimum) : measured;
+    internal static float SeparatingSpeed(float speed, float correction) =>
+        speed * correction < 0f ? 0f : speed;
+
+    // A crouching pawn can pass under a ball that a standing pawn would touch.
+    internal static bool PushHeightOverlaps(float relativeZ, float radius, float feet, float head,
+        float feetClearance, float maxHeight) =>
+        float.IsFinite(relativeZ) && float.IsFinite(radius) && radius > 0 && head > feet
+        && relativeZ + radius - feetClearance > feet
+        && relativeZ <= maxHeight && relativeZ - radius <= head;
+
+    // A hard floor below 15 u/s gave nearly identical incoming balls very
+    // different touches. Fade the floor to zero as the ball starts rolling.
+    // Preserve the original order of min/max for existing servers.
+    internal static float PushTarget(float approach, float speed, float ratio, float cap,
+        float floor, float threshold, bool smooth)
+    {
+        var target = MathF.Min(approach * ratio, cap);
+        if (speed >= threshold) return target;
+        if (!smooth) return MathF.Max(target, floor);
+        var remaining = 1f - Math.Clamp(speed / threshold, 0f, 1f);
+        return MathF.Min(cap, MathF.Max(target, floor * remaining));
+    }
+
     internal readonly record struct Contact(float Fraction, Vector3 Normal);
 
     // Restored pre-September-7 wall response: add lift, rather than treating
@@ -505,6 +528,7 @@ internal static class BallDialLegacy
         ["ballPushMinSpeed"] = 135f,
         ["ballPushApproachTicks"] = 0f,
         ["ballPushPlayerSlowdown"] = 0f,
+        ["ballPushSmoothStart"] = 0f,
         ["kickGroundLiftKeep"] = 0f,
     };
 

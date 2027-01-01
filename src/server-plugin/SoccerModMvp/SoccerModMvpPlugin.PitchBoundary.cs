@@ -31,6 +31,7 @@ public sealed partial class SoccerModMvpPlugin
     {
         // v8 stadium only (profile maps have other pitches, MapProfile.cs).
         if (!IsFoundationMap(_currentMapName)) return;
+        EnforcePitchBorderNoWalk();
         if (!PitchBoundaryActive) return;
         var limit = FoundationWallPlaneX - PitchBoundaryPlayerRadius;
         foreach (var player in Utilities.GetPlayers())
@@ -47,6 +48,25 @@ public sealed partial class SoccerModMvpPlugin
             var outward = Math.Sign(origin.X);
             var newVelocity = new Vector(Math.Sign(velocity.X) == outward ? 0.0f : velocity.X, velocity.Y, velocity.Z);
             pawn.Teleport(new Vector(outward * limit, origin.Y, origin.Z), null, newVelocity);
+        }
+    }
+
+    // Keep players off the top of the 42u pitch border in both warmup and matches.
+    private void EnforcePitchBorderNoWalk()
+    {
+        var matchActive = PitchBoundaryActive;
+        foreach (var player in Utilities.GetPlayers())
+        {
+            if (!player.IsValid || player.Team is not (CsTeam.Terrorist or CsTeam.CounterTerrorist)
+                || player.PlayerPawn.Value is not { IsValid: true } pawn || !IsAlive(pawn)
+                || pawn.AbsOrigin is not { } origin)
+            {
+                continue;
+            }
+
+            var result = PitchBorderGuard.Constrain(N(origin), N(pawn.AbsVelocity), StadiumPitchPlaneZ, matchActive);
+            if (!result.Changed) continue;
+            pawn.Teleport(C(result.Position), null, C(result.Velocity));
         }
     }
 }

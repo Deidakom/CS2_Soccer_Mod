@@ -30,14 +30,17 @@ test("main menu exposes the current match, cap and administration branches", asy
     "Cap",
     "Training",
     "Referee",
+    "Reload Map",
     "Settings",
+    "Stats & Ranking",
+    "Help",
     "ELO Ranking",
     "Statistics",
     "Positions",
-    "Calls",
-    "Help",
-    "Credits",
   ]);
+  const help = source.slice(source.indexOf("private void OpenHelpMenu"), source.indexOf("private void OpenClientSettingsMenu"));
+  assert.ok(help.includes('menu.Add("Calls", OpenCallsMenu)'));
+  assert.ok(help.includes('menu.Add("Credits", OpenCreditsMenu)'));
   assert.doesNotMatch(source, /menu\.Add\("Back"/);
 });
 
@@ -75,11 +78,11 @@ test("admin menu order: Match, Cap, Referee, Training, Settings, Reload Map, the
   assert.match(adminMenu, /"root"\)\) menu\.Add\("Settings"/);
 });
 
-test("public access (CAP / Match) opens match, training and referee to everyone; map reload is admin only", async () => {
+test("public access (CAP / Match) includes map reload when public control is granted", async () => {
   const source = await readFile(menuSourcePath, "utf8");
   const mainMenu = source.slice(source.indexOf("private void OpenMainMenu"), source.indexOf("private void OpenHelpMenu"));
   assert.match(mainMenu, /var publicControl = !hasAdmin && HasPublicControl\(player\);/);
-  assert.doesNotMatch(mainMenu, /"Reload Map"/);
+  assert.match(mainMenu, /if \(publicControl\)\s*\{[^}]*menu\.Add\("Reload Map"/);
   const dir = new URL("../src/server-plugin/SoccerModMvp/", import.meta.url);
   const training = await readFile(new URL("SoccerModMvpPlugin.Training.cs", dir), "utf8");
   const referee = await readFile(new URL("SoccerModMvpPlugin.Referee.cs", dir), "utf8");
@@ -87,7 +90,7 @@ test("public access (CAP / Match) opens match, training and referee to everyone;
   assert.match(training, /"admin"\) \|\| HasPublicControl\(player\);/);
   assert.match(referee, /HasFlag\(player\.AuthorizedSteamID\?\.SteamId64 \?\? 0, "match"\) \|\| HasPublicControl\(player\)/);
   const reload = match.slice(match.indexOf("private void OnMapReloadCommand"));
-  assert.ok(reload.slice(0, 400).includes('!HasFlag(SteamIdOf(player), "admin")'));
+  assert.ok(reload.slice(0, 650).includes('!HasFlag(SteamIdOf(player), "admin") && !HasPublicControl(player)'));
 });
 
 test("public access has two levels: Admins and CAP / Match", async () => {
@@ -98,5 +101,5 @@ test("public access has two levels: Admins and CAP / Match", async () => {
   assert.doesNotMatch(menu, /"Free for all"\s*}/);
   assert.match(menu, /s\.PublicAccess = s\.PublicAccess >= 1 \? 0 : 1/);
   assert.match(parity, /Math\.Clamp\(_menuParity\.PublicAccess, 0, 1\)/);
-  assert.match(rules, /HasFlag\(player\.AuthorizedSteamID\?\.SteamId64 \?\? 0, "match"\) \|\| \(!settings && _menuParity\.PublicAccess >= 1\)/);
+  assert.match(rules, /HasFlag\(player\.AuthorizedSteamID\?\.SteamId64 \?\? 0, "match"\) \|\| \(!settings && _menuParity\.PublicAccess >= 1\s*&& \(!_menuParity\.PublicServer \|\| HasFlag\(.*"admin"\)\)\)/);
 });

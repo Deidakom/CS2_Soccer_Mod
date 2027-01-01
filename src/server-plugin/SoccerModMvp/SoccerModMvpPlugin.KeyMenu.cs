@@ -40,20 +40,18 @@ public sealed partial class SoccerModMvpPlugin
     // The "timeout" of both groups in radiopanel.txt.
     private const double KeyMenuTimeoutSeconds = 12.0;
     private const int KeyMenuRows = 9;
-    // A raw key that is also bound to css_N would arrive twice.
-    private const double KeyMenuRepeatSeconds = 0.2;
 
     private Panel? _keyMenuPanel;
     // Players who have sent a key through the radio panel since they connected.
     private readonly HashSet<int> _keyMenuRadioUsers = new();
     private readonly Dictionary<int, double> _keyMenuTouched = new();
-    private readonly Dictionary<int, (int Number, string Source, double Time)> _keyMenuLastKey = new();
+    private readonly MenuKeyHistory _keyMenuLastKey = new();
     private readonly HashSet<int> _keyMenuHintShown = new();
 
     private bool KeyMenuOn => _menuParity.KeyMenu && _keyMenuPanel is not null;
 
     private bool UsesKeyMenu(CCSPlayerController player) =>
-        KeyMenuOn && player.IsValid && !player.IsBot
+        KeyMenuOn && player.IsValid && !player.IsBot && !_clickMenuViaBuyMenu.Contains(player.Slot)
         && (player.Team == CsTeam.Terrorist || player.Team == CsTeam.CounterTerrorist)
         && IsAlive(player.PlayerPawn.Value);
 
@@ -174,17 +172,8 @@ public sealed partial class SoccerModMvpPlugin
 
     // True: the same number just came in over the other path (radio panel and a css_N bind on
     // the same key). The first one counts.
-    private bool KeyMenuRepeated(int slot, int number, string source)
-    {
-        var now = (double)Server.TickedTime;
-        if (_keyMenuLastKey.TryGetValue(slot, out var last) && last.Number == number && last.Source != source
-            && now - last.Time < KeyMenuRepeatSeconds)
-        {
-            return true;
-        }
-        _keyMenuLastKey[slot] = (number, source, now);
-        return false;
-    }
+    private bool KeyMenuRepeated(int slot, int number, string source) =>
+        _keyMenuLastKey.Repeated(slot, number, source, Server.TickedTime);
 
     // A key press or the menu command: the page stays for KeyMenuTimeoutSeconds from now.
     private void KeyMenuTouch(int slot)
@@ -334,6 +323,7 @@ public sealed partial class SoccerModMvpPlugin
         Server.NextFrame(() =>
         {
             if (!player.IsValid || _openMenus.ContainsKey(slot)) return;
+            if (_chatInputBySlot.ContainsKey(slot)) { HideKeyMenu(player); return; }
             if (!UsesKeyMenu(player)) { HideKeyMenu(player); return; }
             // after a call from the calls page: the calls again, as long as the catcher stays
             if (closingKey == "calls") KeyMenuCallsCover(player, KeyMenuTimeoutSeconds);

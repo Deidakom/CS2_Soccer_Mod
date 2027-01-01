@@ -48,8 +48,12 @@ public sealed partial class SoccerModMvpPlugin
     private static Vector V((float X, float Y, float Z) p) => new(p.X, p.Y, p.Z);
 
     // Goal geometry: the active pitch's, else the calibrated v8 values.
-    private float GoalLineNow => ActiveFrame?.GoalLineY ?? _goalLineY + GoalShiftY;
-    private float GoalHalfWidthNow => ActiveFrame?.GoalHalfWidth ?? _goalHalfWidthX;
+    // Only replace the old uncalibrated stadium defaults on the Arena.
+    // The rear of the frame is at 1384 + 7, its posts are 3 units in front.
+    private float StadiumLineY => OnArena && _goalLineY == DefaultGoalLineY ? GoalFrameLineY : _goalLineY;
+    private float GoalLineNow => ActiveFrame?.GoalLineY ?? (StadiumLineY + GoalShiftY);
+    private float GoalPostY => OnArena ? GoalFrameLineY + GoalShiftY - 3f : GoalLineNow;
+    private float GoalHalfWidthNow => ActiveFrame?.GoalHalfWidth ?? (OnArena && _goalHalfWidthX == 200f ? 127f : _goalHalfWidthX);
     private float GoalApertureMaxNow => ActiveFrame?.GoalHeight ?? _goalApertureMaxZ;
     private float GoalPlaneNow => ActiveFrame is { } f ? f.GoalLineY + BallCollisionRadius : GoalPlaneY;
     private bool GoalsOnThisPitch => ActiveFrame?.HasGoals ?? true;

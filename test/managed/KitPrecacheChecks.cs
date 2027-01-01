@@ -40,10 +40,15 @@ internal static class KitPrecacheChecks
         if (Resolve(CsTeam.CounterTerrorist, true) != ("models/kits/GkAway.vmdl", true))
             throw new Exception("The away goalkeeper must keep its registered model.");
         Set("_teamsSwapped", true);
-        if (Resolve(CsTeam.CounterTerrorist) != ("models/kits/Home.vmdl", true))
-            throw new Exception("Registered kits must follow squads through halftime.");
+        // The scoreboard and kit colours stay on their T/CT side. Only numbers follow squads.
+        if (Resolve(CsTeam.CounterTerrorist) != ("models/kits/Away.vmdl", true)
+            || Resolve(CsTeam.Terrorist) != ("models/kits/Home.vmdl", true)
+            || Resolve(CsTeam.Terrorist, true) != ("models/kits/GkHome.vmdl", true)
+            || Resolve(CsTeam.CounterTerrorist, true) != ("models/kits/GkAway.vmdl", true)
+            || !(bool)Call("IsHomeSquad", CsTeam.CounterTerrorist))
+            throw new Exception("Kit colours must match the scoreboard while squad identity swaps.");
         Call("CaptureKitResources", (Action<string>)resources.Add);
-        if (Resolve(CsTeam.CounterTerrorist) != ("models/kits/replacement.vmdl", true))
+        if (Resolve(CsTeam.Terrorist) != ("models/kits/replacement.vmdl", true))
             throw new Exception("The next precache pass must activate pending kit changes.");
         Set("_teamModelMode", TeamModelMode.Off);
         if (Resolve(CsTeam.CounterTerrorist) != (null, false))

@@ -182,6 +182,7 @@ public sealed partial class SoccerModMvpPlugin
         public float? BallPushMinSpeed { get; set; }
         public float? BallPushApproachTicks { get; set; }
         public float? BallPushPlayerSlowdown { get; set; }
+        public float? BallPushSmoothStart { get; set; }
         public float? KickGroundLiftKeep { get; set; }
     }
 
@@ -218,6 +219,7 @@ public sealed partial class SoccerModMvpPlugin
         if (stored.BallPushApproachTicks is >= 0f and <= 8f && stored.BallPushApproachTicks.Value == MathF.Truncate(stored.BallPushApproachTicks.Value))
             _ballPushApproachTicks = stored.BallPushApproachTicks.Value;
         if (stored.BallPushPlayerSlowdown is >= 0f and <= 1f) _ballPushPlayerSlowdown = stored.BallPushPlayerSlowdown.Value;
+        if (stored.BallPushSmoothStart is 0f or 1f) _ballPushSmoothStart = stored.BallPushSmoothStart.Value;
         if (stored.KickGroundLiftKeep is >= 0f and <= 1f) _kickGroundLiftKeep = stored.KickGroundLiftKeep.Value;
         if (stored.CurveStrength is >= 0f and <= 2f) _curveStrength = stored.CurveStrength.Value;
         if (stored.CurveDuration is >= 0f and <= 3f) _curveDuration = stored.CurveDuration.Value;
@@ -362,6 +364,7 @@ public sealed partial class SoccerModMvpPlugin
             BallPushMinSpeed = _ballPushMinSpeed,
             BallPushApproachTicks = _ballPushApproachTicks,
             BallPushPlayerSlowdown = _ballPushPlayerSlowdown,
+            BallPushSmoothStart = _ballPushSmoothStart,
             KickGroundLiftKeep = _kickGroundLiftKeep,
             KickDeltaVelocity = _kickDeltaVelocity,
             KickMaximumBallSpeed = _kickMaximumBallSpeed,

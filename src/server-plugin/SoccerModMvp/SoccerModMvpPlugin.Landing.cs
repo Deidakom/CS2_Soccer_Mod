@@ -57,7 +57,7 @@ public sealed partial class SoccerModMvpPlugin
                         ball.Teleport(velocity: C(velocity));
                         if (target.IsMatchBall) _derivedBallVelocity = C(velocity);
                         else if (_trainingBalls.TryGetValue(ball.Index, out var training)) training.DerivedVelocity = C(velocity);
-                        NewBallContact(ball);
+                        NewBallContact(ball, blockRewind: false);
                     }
                 }
             }

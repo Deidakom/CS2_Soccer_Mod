@@ -170,6 +170,13 @@ public sealed partial class SoccerModMvpPlugin
         shell.AcceptInput("SetScale", value: want.ToString("0.####", CultureInfo.InvariantCulture));
     }
 
+    private void BallSkinsOnUnload()
+    {
+        foreach (var shell in _ballSkinShells.Values)
+            if (shell.IsValid) shell.Remove();
+        _ballSkinShells.Clear();
+    }
+
     private void BallSkinCheckTransmit(CCheckTransmitInfoList infoList)
     {
         if (_ballSkinShells.Count == 0) return;

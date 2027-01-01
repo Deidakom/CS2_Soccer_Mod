@@ -56,9 +56,28 @@ public sealed partial class SoccerModMvpPlugin
 
         // Hard shots get less rewind (HardShots.cs).
         var window = KickRewind.WindowSeconds(player.Ping, Server.TickInterval, HardShotLagCompensationMs(ball));
-        foreach (var (origin, age) in trail.Rewound(Server.TickedTime, window, State(ball).LastContactTick, _kickMaximumBallSpeed))
+        var cutoff = State(ball).Rewind.CutoffTickFor(player.Slot);
+        foreach (var (origin, age) in trail.Rewound(Server.TickedTime, window, cutoff, _kickMaximumBallSpeed))
         {
             yield return (C(origin), age);
+        }
+    }
+
+    // Continuous path segments the ball travelled inside this player's rewind
+    // window, newest first, including the gap from the live position to the
+    // newest recorded tick sample.
+    private IEnumerable<BallTrailSegment> RewoundKickSegments(CCSPlayerController player, CPhysicsPropMultiplayer ball, Vector liveOrigin)
+    {
+        if (_kickLagCompensationMs <= 0.0f || !_ballTrails.TryGetValue(ball.EntityHandle.Raw, out var trail))
+        {
+            yield break;
+        }
+
+        var window = KickRewind.WindowSeconds(player.Ping, Server.TickInterval, HardShotLagCompensationMs(ball));
+        var cutoff = State(ball).Rewind.CutoffTickFor(player.Slot);
+        foreach (var segment in trail.RewoundSegments(N(liveOrigin), Server.TickedTime, window, cutoff, _kickMaximumBallSpeed))
+        {
+            yield return segment;
         }
     }
 }
