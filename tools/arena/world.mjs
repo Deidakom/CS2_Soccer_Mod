@@ -101,6 +101,14 @@ export function buildWorld() {
     for (const s of [-1, 1]) wallAlong(WM("wall_white"), f, s > 0 ? C.half : -C.half - 8, H.d1 + 8, C.d1, F, H.top, [R.door]);
     box(WM("ceiling_tile"), f, H.d1, C.d1, -C.half, C.half, H.top, H.top + 8, 64);
     ceilingLights(f, H.d1, C.d1, -C.half, C.half, H.top, 110, 128, "0.12", "240");
+    // 2027-01-01 owner: nobody leaves the stadium. A closed double door ends the corridor, wall to wall.
+    const door = C.d1 - 12, top = F + I.doorTop;
+    for (const s of [-1, 1]) {
+      box(WM("door_steel"), f, door, C.d1, s > 0 ? 1 : -C.half, s > 0 ? C.half : -1, F, top, 128);
+      box(WM("steel_brushed"), f, door - 3, door - 1, s > 0 ? 10 : -54, s > 0 ? 54 : -10, F + 40, F + 44, 32);
+    }
+    box(WM("steel_brushed"), f, door - 1, C.d1, -1, 1, F, top, 32);
+    box(WM("wall_white"), f, door, C.d1, -C.half, C.half, top, H.top);
     for (const s of [-1, 1]) {
       const w0 = s > 0 ? R.w0 : -R.w1, w1 = s > 0 ? R.w1 : -R.w0;
       const locker = s < 0;   // the locker room is on the -w side; the other room is the warm-up / physio room

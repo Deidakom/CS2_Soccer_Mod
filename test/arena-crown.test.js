@@ -98,13 +98,17 @@ test("Floodlight banks stay clear of the waving banners", () => {
   }
 });
 
-test("Both team corridors are open to the concourse", async () => {
-  const { buildWorld, INTERIOR } = await import("../tools/arena/world.mjs");
+test("A closed door ends both team corridors, and nothing else stands in the way to it", async () => {
+  const { buildWorld, frame, INTERIOR, TEAMS } = await import("../tools/arena/world.mjs");
   const { scene } = buildWorld();
-  const x=P(0,INTERIOR.corridor.d1,0)[0];
-  for(const side of [-1,1]) {
-    // a standing player (32 wide, 72 high, 18 step) walking through the end of the corridor
-    const box=[[[1,0,0],side*x-40,side*x+40],[[0,1,0],-16,16],[[0,0,1],-32+18,-32+72]];
-    assert.deepEqual(scene.faces.filter(f=>f.solid && reaches(f,box)).map(f=>f.material),[]);
+  const { corridor, hall } = INTERIOR, solid=scene.faces.filter(f=>f.solid);
+  for(const {i0} of TEAMS) {
+    const f=frame(i0), o=f.at(0,0,0), out=o[0]*f.n[0]+o[1]*f.n[1], side=o[0]*f.t[0]+o[1]*f.t[1];
+    const at=(d0,d1,w,z)=>[[f.n,out+d0,out+d1],[f.t,side+w-2,side+w+2],[[0,0,1],z-2,z+2]];
+    for(let w=-corridor.half+4; w<=corridor.half-4; w+=8) for(let z=-32+4; z<=hall.top-4; z+=8)
+      assert.ok(solid.some(q=>reaches(q,at(corridor.d1-14,corridor.d1+2,w,z))), `gap in the door at w ${w}, z ${z}`);
+    // a player (32 wide, 72 high, 18 step) still walks the corridor up to the door
+    const walk=[[f.n,out+hall.d1+20,out+corridor.d1-20],[f.t,side-16,side+16],[[0,0,1],-32+18,-32+72]];
+    assert.ok(!solid.some(q=>reaches(q,walk)));
   }
 });
