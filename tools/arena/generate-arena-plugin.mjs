@@ -7,7 +7,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { RING, P, station, roofZ, roofD, lowerRow, CURVE, FASCIA, PARAPET } from "./layout.mjs";
+import { RING, P, station, roofZ, roofD, lowerRow, CURVE, FASCIA, PARAPET, BANNERS } from "./layout.mjs";
 import { buildArena } from "./geometry.mjs";
 
 const RING_SEGMENT = { length: 160, height: 40 };   // models/soccermod_arena/light_ring (generate-arena-plugin-assets.mjs)
@@ -31,13 +31,7 @@ for (let k = 0; k < count; k++) {
   ring.push({ x: mx - Math.cos(yaw * Math.PI / 180) * 0, y: my, z: ringZ, yaw, scale: (chord - 2) / RING_SEGMENT.length, sag });
 }
 // ---- roof edge: banner hooks and spidercam anchors ------------------------------------------------
-const edgeD = roofD(1) + 2;
-const stationAtX = (x, north) => { let best = 0, bd = 1e9; for (let k = 0; k <= N * 16; k++) { const p = P(k / 16, edgeD, 0); if ((p[1] > 0) !== north) continue; const d = Math.abs(p[0] - x); if (d < bd) { bd = d; best = k / 16; } } return best; };
-const banners = [];
-for (const side of [1, -1]) for (const x of [-1100, -546, 546, 1100]) {
-  const i = stationAtX(x, side > 0), p = P(i, edgeD - 4, roofZ(Math.round(i), 1) - 34);
-  banners.push({ x: p[0], y: p[1], z: p[2], yaw: inwardYaw(i) + 90, key: `${side}:${x}` });
-}
+const banners = BANNERS.map((b) => ({ ...b, yaw: inwardYaw(b.i) + 90 }));
 const anchors = [45, 135, 225, 315].map((a) => { let best = 0, bd = 1e9; for (let i = 0; i < N; i++) { const s = station(i), d = Math.abs(((deg(Math.atan2(s.ny, s.nx)) - a + 540) % 360) - 180); if (d < bd) { bd = d; best = i; } } return P(best, roofD(1) + 10, roofZ(best, 1) - 32); });
 const { screens } = buildArena();
 const north = screens.find((s) => s.end === "north");

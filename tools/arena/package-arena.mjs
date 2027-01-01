@@ -20,6 +20,10 @@ const seeds = [`maps/${MAP}.vpk`, `panorama/images/overheadmaps/${MAP}_radar_psd
 for (const dir of (args.models ?? "").split(",").filter(Boolean)) for (const f of fs.readdirSync(path.join(args.addon, dir))) if (f.endsWith(".vmdl_c")) seeds.push(`${dir}/${f}`);
 // ... and for the stadium what the plugin spawns there
 if (MAP === "soccer_soccermod_arena") {
+  // Include the local camera upgrade in the map layer when built. This then
+  // overrides the older model in the common feature base, including its lens.
+  const pod = "models/soccermod/atmo/spidercam.vmdl_c";
+  if (exists(pod)) seeds.push(pod);
   seeds.push("models/soccermod_arena/light_ring.vmdl_c",
     ...["stripes", "lengthwise", "diamond", "circles"].map((d) => `models/soccermod_arena/pitch_design_${d}.vmdl_c`),
     ...["end_red", "end_blue", "side_east", "side_west"].flatMap((s) => ["lower", "upper"].map((t) => `models/soccermod/atmo/crowd_arena/${s}_${t}.vmdl_c`)),

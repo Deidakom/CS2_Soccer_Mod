@@ -61,6 +61,7 @@ const MATERIALS = {
   steel_roof: { make: () => steel([210, 213, 218], 81), rough: 0.5, metal: 0.15, noShadow: true },
   steel_dark: { make: aiTexture("tunnel_wall", () => steel([42, 44, 48], 82)), rough: 0.5, metal: 0.3 },
   truss: { make: truss, rough: 0.5, metal: 0.15, alphaTest: 0.5, twoSided: true, noShadow: true },
+  edge_light: { make: () => flat([75,195,192]), rough: .4, illum: 1.15, noShadow: true },
   floodlight: { make: floodlight, rough: 0.3, illum: 5, noShadow: true },
   videowall: { make: () => picture("videowall"), rough: 0.3, illum: 2.6, illumAll: true },
   facade: { make: aiTexture("facade", facade, 5), rough: 0.5, metal: 0.4, normal: 1 },

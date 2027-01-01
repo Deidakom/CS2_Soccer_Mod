@@ -15,12 +15,14 @@ import { meshDmx, animDmx, vmdlText } from "../atmo/dmx-lib.mjs";
 import { RING, P, station, lowerRow, upperRow, LOWER, UPPER } from "./layout.mjs";
 import { fanAtlas, FAN_ATLAS } from "./lib/fans.mjs";
 
+import { crowdMotion, COLUMNS as COLS } from "./lib/crowd-motion.mjs";
+
 const out = process.argv[2];
 if (!out) { console.error("usage: generate-arena-crowd.mjs <addon content dir>"); process.exit(1); }
 const SOURCE = "tools/arena/generate-arena-crowd.mjs";
 const DIR = "models/soccermod/atmo/crowd_arena";
 const MAT = "materials/soccermod_arena/crowd.vmat";            // own atlas (lib/fans.mjs): 16 x 8 shaded figures
-const FPS = 30, AH = FAN_ATLAS.size, CH = FAN_ATLAS.cellH, VARIANTS = FAN_ATLAS.cols, COLS = 24;
+const FPS = 30, AH = FAN_ATLAS.size, CH = FAN_ATLAS.cellH, VARIANTS = FAN_ATLAS.cols;
 const SPACING = 23, STAND_IN = 13, FAN_W = 30, FAN_H = 60, MARGIN = 8, EMPTY = 0.015, TURN = 0.4;
 const MIXED_RED = FAN_ATLAS.mixedRed, MIXED_BLUE = FAN_ATLAS.mixedBlue, SET_NAMES = ["col", "red", "blue"];
 const { N, kinds, blocks } = RING;
@@ -43,7 +45,7 @@ function buildSection(name, tierName, group) {
   const tier = tierName === "lower" ? { rows: LOWER.rows, row: lowerRow } : { rows: UPPER.rows, row: upperRow };
   const segs = sectionSegments(name), first = segs[0], last = segs.at(-1) + 1;
   const mesh = { name: `${name}_${tierName}`, material: MAT, positions: [], normals: [], uvs: [], weights: [], indices: [], faces: [] };
-  const sets = group === 2 ? 3 : 1, z0 = tier.row(0).z;
+  const sets = 3, z0 = tier.row(0).z;
   const bones = [{ name: "root", pos: [0, 0, 0] }];
   // columns by position along the front row of the tier
   const d0 = tier.row(0).d0 + STAND_IN, len0 = [0];
@@ -85,11 +87,14 @@ function buildSection(name, tierName, group) {
           // the neutral sides have two rows of figures per pose (32 different people)
           const row = group * 2 + pose + (group === 2 && rnd() < 0.5 ? 2 : 0);
           const u0 = variant / VARIANTS, u1 = (variant + 1) / VARIANTS, v0 = row * CH / AH, v1 = (row + 1) * CH / AH;
-          const set = group === 2 ? (variant === MIXED_RED ? 1 : variant === MIXED_BLUE ? 2 : 0) : 0;
-          const bone = set * COLS + columnOf(f) + 1, base = mesh.positions.length;
+          const set = group === 2 ? (variant === MIXED_RED ? 1 : variant === MIXED_BLUE ? 2 : 0) : (s + k + variant) % sets;
+          const column = columnOf(f), bone = set * COLS + column + 1, base = mesh.positions.length;
+          // Blend only within the same supporter group. Keep all four corners rigid.
+          const neighbor = bone + (column === 0 || (column < COLS - 1 && variant % 2) ? 1 : -1);
+          const mix = .04 * (variant % 6);
           for (const [dr, dz, u, v] of [[-w / 2, 0, u0, v1], [w / 2, 0, u1, v1], [w / 2, h, u1, v0], [-w / 2, h, u0, v0]]) {
             mesh.positions.push([cx + rx * dr, cy + ry * dr, z + dz]); mesh.normals.push([-nx, -ny, 0]); mesh.uvs.push([u, v]);
-            mesh.weights.push([1, 0]); mesh.indices.push([bone, 0]);
+            mesh.weights.push([1 - mix, mix]); mesh.indices.push([bone, neighbor]);
           }
           mesh.faces.push([base, base + 3, base + 2, base + 1]);
           fans++;
@@ -103,29 +108,18 @@ function buildSection(name, tierName, group) {
 // group 0 red end, 1 blue end, 2 mixed side. Bone b > 0: column (b - 1) % COLS, colour set (b - 1) / COLS.
 function clips(bones, group) {
   const phase = bones.map(() => rnd() * Math.PI * 2);
-  const clip = (seconds, fn) => {
-    const n = Math.round(seconds * FPS), frames = [];
+  const tangent = bones.map(({ pos: [x, y] }, i) => i ? [y / Math.hypot(x, y), -x / Math.hypot(x, y)] : [0, 0]);
+  return ["idle", "cheer", "wave", "goal_red", "goal_blue"].map(name => {
+    const n = (name === "cheer" ? 1 : 2) * FPS, frames = [];
     for (let f = 0; f <= n; f++) {
-      const t = f / FPS, m = new Map();
-      for (let b = 1; b < bones.length; b++) { const d = fn(t, (b - 1) % COLS, phase[b], Math.floor((b - 1) / COLS)); if (d) m.set(b, [0, 0, d]); }
+      const m = new Map();
+      for (let b = 1; b < bones.length; b++) {
+        m.set(b, crowdMotion(name, f / FPS, group, Math.floor((b - 1) / COLS), (b - 1) % COLS, phase[b], tangent[b]));
+      }
       frames.push(m);
     }
-    return frames;
-  };
-  const idle = (t, c, ph) => 1.2 * Math.sin(2 * Math.PI * t / 2 + ph);
-  const cheer = (t, c, ph) => 11 * Math.max(0, Math.sin(2 * Math.PI * 2 * t + ph));
-  const ecstatic = (t, c, ph) => 22 * Math.abs(Math.sin(Math.PI * 2.5 * t + ph));
-  const goal = (team) => (t, c, ph, set) => {
-    const own = group === team || (group === 2 && set === team + 1), other = group === 1 - team || (group === 2 && set === 2 - team);
-    return own ? ecstatic(t, c, ph) : other ? 0.6 * Math.sin(2 * Math.PI * t / 2 + ph) - 0.6 : cheer(t, c, ph);
-  };
-  return [
-    { name: "idle", looping: true, frames: clip(2.0, idle) },
-    { name: "cheer", looping: true, frames: clip(1.0, cheer) },
-    { name: "wave", looping: false, frames: clip(2.0, (t, c) => { const head = t / 2 * (COLS + 8) - 4; return 24 * Math.exp(-((c - head) ** 2) / 3.5); }) },
-    { name: "goal_red", looping: true, frames: clip(2.0, goal(0)) },
-    { name: "goal_blue", looping: true, frames: clip(2.0, goal(1)) },
-  ];
+    return { name, looping: name !== "wave", frames };
+  });
 }
 
 {
@@ -150,6 +144,10 @@ const write = (rel, data) => { const p = path.join(out, rel); fs.mkdirSync(path.
 let total = 0;
 for (const [section, group] of [["end_red", 0], ["end_blue", 1], ["side_east", 2], ["side_west", 2]]) for (const tier of ["lower", "upper"]) {
   const { mesh, bones, fans } = buildSection(section, tier, group), name = `${section}_${tier}`, model = `${DIR}/${name}`, cl = clips(bones, group);
+  if (process.env.ARENA_PREVIEW_DIR) {
+    const { positions, uvs, faces } = mesh;
+    fs.writeFileSync(path.join(process.env.ARENA_PREVIEW_DIR, name + ".json"), JSON.stringify({ positions, uvs, faces }));
+  }
   write(`${model}.dmx`, meshDmx(SOURCE, bones, mesh));
   for (const c of cl) write(`${model}_anims/${c.name}.dmx`, animDmx(SOURCE, bones, name, c.name, c.frames, FPS));
   write(`${model}.vmdl`, vmdlText(model, name, [], cl));
