@@ -1,3 +1,4 @@
+import { tunnelMural } from "../tunnel-mural.mjs";
 // Interior details and the fun fields (props/frame_*.py, plant_*.py, weight_rack.py, volley_net.py, ...).
 // Pictures art_* are ChatGPT-made (ASSETS.md); without the file they fall back to a plain colour.
 import { Img, makeNoise, shade, flat, wood, steel, aiTexture } from "../matlib.mjs";
@@ -20,7 +21,7 @@ export default {
   art_trophy: art("art_trophy", [150, 120, 40]),
   art_poster_red: art("art_poster_red", [160, 30, 30]),
   art_poster_blue: art("art_poster_blue", [30, 60, 160]),
-  art_mural: { make: aiTexture("art_mural", () => flat([60, 40, 70], 902, 0.05)), rough: 0.4, illum: 0.6 },
+  art_mural: { make: tunnelMural, rough: 0.4, illum: 0.6 },
   art_mediawall: art("art_mediawall", [230, 230, 236]),
   frame_black: { make: () => flat([22, 22, 24], 903, 0.03), rough: 0.35, metal: 0.2 },
   frame_alu: { make: aiTexture("steel_brushed", () => steel([190, 192, 196], 904)), rough: 0.3, metal: 0.8 },

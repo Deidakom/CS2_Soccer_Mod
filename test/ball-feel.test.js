@@ -23,7 +23,8 @@ test('validated knife contact keeps a genuine player push but owns ball directio
   assert.ok(kick.indexOf('CushionEarlyKick') > kick.indexOf('AirborneKickVelocity'));
   assert.ok(!kick.includes('_pawnImpacts.Remove'));
   assert.ok(impact.includes('int? knifePlayerSlot = null'));
-  assert.ok(impact.includes('if (knifePlayerSlot is null) NewBallContact(ball)'));
+  assert.ok(impact.includes('if (knifePlayerSlot is null) NewBallContact(ball, rewindTouchSlot: player.Slot);'));
+  assert.equal(impact.match(/NewBallContact\(/g)?.length, 1, 'no contact outside the knife guard');
   assert.ok(impact.includes('SweepPlayerContact(pawn, segmentStart, origin)'));
 });
 

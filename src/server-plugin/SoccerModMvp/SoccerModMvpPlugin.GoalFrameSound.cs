@@ -78,7 +78,7 @@ public sealed partial class SoccerModMvpPlugin
         _lastGoalFrameMissLog = now;
         Logger.LogInformation(
             "[SM2DIAG] goal_frame_miss reason={Reason} speed={Speed:F0} change={Change:F0} origin={Origin} halfWidth={HalfWidth:F0} lineY={LineY:F0} crossbarZ={CrossbarZ:F0} radius={Radius:F1}",
-            reason, before.Length(), (after - before).Length(), FormatVector(origin), _goalHalfWidthX, _goalLineY,
+            reason, before.Length(), (after - before).Length(), FormatVector(origin), GoalHalfWidthNow, GoalLineNow,
             StadiumPitchPlaneZ + _goalApertureMaxZ, BallCollisionRadius);
     }
 

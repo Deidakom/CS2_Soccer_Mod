@@ -55,7 +55,7 @@ public sealed partial class SoccerModMvpPlugin
             Logger.LogInformation(
                 "[SM2DIAG] kick_duel_replaced slot={Slot} loser={Loser} quality={Quality:F3} loserQuality={LoserQuality:F3}",
                 player.Slot, state.LastKickerSlot, quality, state.LastKickQuality);
-            ball.Teleport(velocity: before);
+            SetBallVelocity(ball, before);
             inherited = before;
         }
 

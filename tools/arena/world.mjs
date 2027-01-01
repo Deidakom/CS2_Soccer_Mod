@@ -74,20 +74,20 @@ export function buildWorld() {
   for (const { i0, team } of TEAMS) {
     const f = frame(i0), T = I.tunnel, H = I.hall, C = I.corridor, R = I.rooms;
     const teamWall = WM(team === "home" ? "wall_home" : "wall_away");
-    // ---- players' tunnel: rubber floor, graphite walls with team-coloured light strips, lit ceiling
+    // ---- players' tunnel: rubber floor, graphite walls with neutral guide lighting, lit ceiling
     box(WM("floor_rubber"), f, T.floor0, T.d1, -T.half, T.half, F, F + 1, 64, ["bottom"]);
     const tEnd = H.d0 - 8;   // stops at the mixed zone wall instead of running into it
     box(WM("tunnel_wall"), f, T.d0, tEnd, T.half, T.half + T.wall, F, T.top);
     box(WM("tunnel_wall"), f, T.d0, tEnd, -T.half - T.wall, -T.half, F, T.top);
     box(WM("tunnel_ceiling"), f, T.d0, tEnd, -T.half - T.wall, T.half + T.wall, T.top, T.top + 8);
-    for (const s of [-1, 1]) box(WM(team === "home" ? "strip_home" : "strip_away"), f, T.d0 + 40, T.d1 - 20, s * T.half - (s > 0 ? 1 : 0), s * T.half + (s > 0 ? 0 : 1), F + 54, F + 58, 32);
+    for (const s of [-1, 1]) box(WM("ceiling_light"), f, T.d0 + 40, T.d1 - 20, s * T.half - (s > 0 ? 1 : 0), s * T.half + (s > 0 ? 0 : 1), F + 54, F + 58, 32);
     ceilingLights(f, T.d0 + 40, T.d1, -20, 20, T.top, 96, 40, "0.5", "260");
-    // 2026-10-18 owner ("the tunnel looks so empty"): handrails, floor light lines in the team colour
+    // 2026-10-18 owner ("the tunnel looks so empty"): handrails, floor light lines
     for (const s of [-1, 1]) {
       const w = s * (T.half - 3);
       box(WM("steel_brushed"), f, 20, tEnd - 20, w - 1, w + 1, F + 34, F + 36, 32);
       for (let d = 30; d < tEnd - 20; d += 90) box(WM("steel_brushed"), f, d - 1, d + 1, s > 0 ? w : w - 2, s > 0 ? w + 2 : w, F + 30, F + 35, 16);
-      box(WM(team === "home" ? "strip_home" : "strip_away"), f, T.floor0 + 4, tEnd, s * T.half - (s > 0 ? 6 : -2), s * T.half - (s > 0 ? 2 : -6), F + 1, F + 1.4, 32);
+      box(WM("ceiling_light"), f, T.floor0 + 4, tEnd, s * T.half - (s > 0 ? 6 : -2), s * T.half - (s > 0 ? 2 : -6), F + 1, F + 1.4, 32);
     }
     // ---- mixed zone: the wide hall the tunnel starts from
     box(WM("floor_concourse"), f, H.d0, H.d1, -H.half, H.half, F, F + 1, 128, ["bottom"]);
@@ -101,6 +101,14 @@ export function buildWorld() {
     for (const s of [-1, 1]) wallAlong(WM("wall_white"), f, s > 0 ? C.half : -C.half - 8, H.d1 + 8, C.d1, F, H.top, [R.door]);
     box(WM("ceiling_tile"), f, H.d1, C.d1, -C.half, C.half, H.top, H.top + 8, 64);
     ceilingLights(f, H.d1, C.d1, -C.half, C.half, H.top, 110, 128, "0.12", "240");
+    // 2027-01-01 owner: nobody leaves the stadium. A closed double door ends the corridor, wall to wall.
+    const door = C.d1 - 12, top = F + I.doorTop;
+    for (const s of [-1, 1]) {
+      box(WM("door_steel"), f, door, C.d1, s > 0 ? 1 : -C.half, s > 0 ? C.half : -1, F, top, 128);
+      box(WM("steel_brushed"), f, door - 3, door - 1, s > 0 ? 10 : -54, s > 0 ? 54 : -10, F + 40, F + 44, 32);
+    }
+    box(WM("steel_brushed"), f, door - 1, C.d1, -1, 1, F, top, 32);
+    box(WM("wall_white"), f, door, C.d1, -C.half, C.half, top, H.top);
     for (const s of [-1, 1]) {
       const w0 = s > 0 ? R.w0 : -R.w1, w1 = s > 0 ? R.w1 : -R.w0;
       const locker = s < 0;   // the locker room is on the -w side; the other room is the warm-up / physio room
@@ -127,8 +135,9 @@ export function buildWorld() {
     const s = station(i), out = [s.nx, s.ny, 0], inw = [-s.nx, -s.ny, 0];
     ringQuad(WM("floor_concourse"), i, CC.d0, FLOOR + 1, CC.d1, FLOOR + 1, UP);
     ringQuad(WM("ceiling_tile"), i, CC.d0, FLOOR + CC.top, CC.d1, FLOOR + CC.top, DOWN);
-    ringQuad(WM("concrete_painted"), i, CC.d0, FLOOR + CC.top, CC.d0, FLOOR, out);   // inner wall seen from the concourse
-    if (corridorGap(i)) ringQuad(WM("concrete_painted"), i, CC.d0, FLOOR + CC.top, CC.d0, FLOOR + INTERIOR.hall.top, out);
+    // inner wall seen from the concourse. Over a team corridor only the part above its ceiling: a wall
+    // down to the floor is invisible from inside the corridor but blocks the way out.
+    ringQuad(WM("concrete_painted"), i, CC.d0, FLOOR + CC.top, CC.d0, corridorGap(i) ? FLOOR + INTERIOR.hall.top : FLOOR, out);
     if (!inGate(i)) ringQuad(WM("concourse_back"), i, CC.d1, FLOOR, CC.d1, FLOOR + CC.top, inw);
     else ringQuad(WM("concourse_back"), i, CC.d1, FLOOR + 152, CC.d1, FLOOR + CC.top, inw);
     if (i % 6 === 3) lights.push({ origin: P(i, (CC.d0 + CC.d1) / 2, FLOOR + CC.top - 12), brightness: "0.35", range: "420" });
@@ -426,7 +435,20 @@ function outside(scene) {
   {
     const S = WORLD_SKY, D = 80;
     let seed = 3; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
-    const block = (x0, x1, y0, y1, h) => scene.prism(WM("city_facade"), [[x0, y0, FLOOR], [x1, y0, FLOOR], [x1, y1, FLOOR], [x0, y1, FLOOR]], [[x0, y0, FLOOR + h], [x1, y0, FLOOR + h], [x1, y1, FLOOR + h], [x0, y1, FLOOR + h]], 700, { solid: true }, ["bottom"]);
+    const block = (x0, x1, y0, y1, h) => {
+      const first = scene.faces.length;
+      scene.prism(WM("city_facade"), [[x0, y0, FLOOR], [x1, y0, FLOOR], [x1, y1, FLOOR], [x0, y1, FLOOR]], [[x0, y0, FLOOR + h], [x1, y0, FLOOR + h], [x1, y1, FLOOR + h], [x0, y1, FLOOR + h]], 700, { solid: true }, ["bottom"]);
+      // Keep the original solid faces. Give the rooftop a separate finish
+      // and project whole floors onto each wall, independently of winding.
+      for (const face of scene.faces.slice(first)) {
+        if (Math.abs(face.n[2]) > .9) { face.material = WM("plaza_granite_dark"); continue; }
+        const horizontal = Math.abs(face.n[0]) > .9 ? 1 : 0;
+        const start = horizontal ? y0 : x0;
+        const width = (horizontal ? y1 : x1) - start;
+        const bays = Math.max(1, Math.round(width / 87.5)), floors = Math.round(h / 175);
+        face.uvs = face.pts.map(p=>[(p[horizontal]-start)*bays/(width*8), (FLOOR+h-p[2])*floors/(h*4)]);
+      }
+    };
     for (const sy of [-1, 1]) for (let x = -S.x; x < S.x;) { const w = 380 + rnd() * 420, h = 520 + Math.round(rnd() * 5) * 175; const y0 = sy > 0 ? S.y - D - 8 : -S.y + 8; block(x, Math.min(S.x, x + w), y0, y0 + D, h); x += w; }
     for (const sx of [-1, 1]) for (let y = -S.y + D + 8; y < S.y - D - 8;) { const w = 380 + rnd() * 420, h = 520 + Math.round(rnd() * 5) * 175; const x0 = sx > 0 ? S.x - D - 8 : -S.x + 8; block(x0, x0 + D, y, Math.min(S.y - D - 8, y + w), h); y += w; }
   }

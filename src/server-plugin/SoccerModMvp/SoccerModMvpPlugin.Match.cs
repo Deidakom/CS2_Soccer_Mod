@@ -64,7 +64,7 @@ public sealed partial class SoccerModMvpPlugin
     // The calibrated depth is for the default ball; it scales with the Ball
     // size setting so "whole ball over the line" holds for every size.
     private float _goalDepthRequired = DefaultBallCollisionRadius;
-    private float GoalPlaneY => MathF.Min(_goalLineY + _goalDepthRequired * _ballSize, NetBackstopY - BallCollisionRadius - 5.0f) + GoalShiftY;
+    private float GoalPlaneY => MathF.Min(StadiumLineY + _goalDepthRequired * _ballSize, NetBackstopY - BallCollisionRadius - 5.0f) + GoalShiftY;
     private float _goalHalfWidthX = 200.0f;
     private float _goalApertureMinZ = -32.0f;
     // 2026-09-01: was 120 (an unmeasured guess) - user reported shots that
@@ -212,8 +212,13 @@ public sealed partial class SoccerModMvpPlugin
     // eligibility remains governed by IsKickoffTouchAllowed.
     private void ClearKickoffRestrictionOnTouch(CsTeam toucherTeam)
     {
-        if (_goalLocked) return; // ball left loose after a goal (celebration)
-        if (RoundRestartPending()) return; // the old ball, a restart is on its way
+        if (!_kickoffRestrictionActive || _goalLocked) return;
+        ApplyKickoffTouch(toucherTeam, RoundRestartPending());
+    }
+
+    private void ApplyKickoffTouch(CsTeam toucherTeam, bool restartPending)
+    {
+        if (restartPending) return; // a touch of the old ball cannot release the new kickoff
         if (toucherTeam is CsTeam.CounterTerrorist or CsTeam.Terrorist)
             CompleteKickoffRestriction("player_touch");
     }
@@ -592,7 +597,7 @@ public sealed partial class SoccerModMvpPlugin
         // than using the top surface returned by the old downward probe.
         // (Pitch-local coordinates on profile maps; the trace runs in world.)
         var crossbarZ = StadiumPitchPlaneZ + GoalApertureMaxNow;
-        var mouthY = MathF.CopySign(GoalLineNow, planeY);
+        var mouthY = MathF.CopySign(GoalPostY, planeY);
         var crossbar = Trace.TraceEndShape(
             ToPitchWorld(new Vector(GoalCenterX, mouthY, StadiumPitchPlaneZ + 5)),
             ToPitchWorld(new Vector(GoalCenterX, mouthY, crossbarZ + 64)),
@@ -1730,16 +1735,16 @@ public sealed partial class SoccerModMvpPlugin
         var kneeZ = StadiumPitchPlaneZ + 50.0f;
         foreach (var sign in new[] { 1.0f, -1.0f })
         {
-            var lineY = sign * _goalLineY;
+            var lineY = sign * GoalPostY;
 
             // Crossbar: straight down at three points across the (current)
             // width, as before.
-            foreach (var offsetX in new[] { -_goalHalfWidthX + 5.0f, 0.0f, _goalHalfWidthX - 5.0f })
+            foreach (var offsetX in new[] { -GoalHalfWidthNow + 5.0f, 0.0f, GoalHalfWidthNow - 5.0f })
             {
                 var start = new Vector(GoalCenterX + offsetX, lineY, StadiumPitchPlaneZ + 400.0f);
                 var end = new Vector(GoalCenterX + offsetX, lineY, StadiumPitchPlaneZ);
-                var trace = Trace.TraceEndShape(start, end, null, new TraceOptions { InteractsWith = Masks.Solid });
-                var hitAboveGround = trace.DidHit() ? trace.EndPos.Z - StadiumPitchPlaneZ : -1.0f;
+                var trace = Trace.TraceEndShape(ToPitchWorld(start), ToPitchWorld(end), _ball, new TraceOptions { InteractsWith = Masks.Solid });
+                var hitAboveGround = trace.DidHit() ? ToPitchLocal(trace.EndPos).Z - StadiumPitchPlaneZ : -1.0f;
                 Logger.LogInformation(
                     "[SM2DIAG] goal_measure planeY={PlaneY:F0} offsetX={OffsetX:F0} hit={Hit} hitZ={HitZ:F1} heightAboveGround={HeightAboveGround:F1}",
                     lineY,
@@ -1759,14 +1764,14 @@ public sealed partial class SoccerModMvpPlugin
                 {
                     var start = new Vector(GoalCenterX, y, kneeZ);
                     var end = new Vector(GoalCenterX + dir * 600.0f, y, kneeZ);
-                    var trace = Trace.TraceEndShape(start, end, null, new TraceOptions { InteractsWith = Masks.Solid });
+                    var trace = Trace.TraceEndShape(ToPitchWorld(start), ToPitchWorld(end), _ball, new TraceOptions { InteractsWith = Masks.Solid });
                     Logger.LogInformation(
                         "[SM2DIAG] goal_measure_post end={End} y={Y:F0} dir={Dir} hit={Hit} postInnerX={PostX:F1}",
                         sign > 0 ? "positive" : "negative",
                         y,
                         dir > 0 ? "+x" : "-x",
                         trace.DidHit(),
-                        trace.DidHit() ? MathF.Abs(trace.EndPos.X) : -1.0f);
+                        trace.DidHit() ? MathF.Abs(ToPitchLocal(trace.EndPos).X) : -1.0f);
                 }
             }
 
@@ -1778,19 +1783,19 @@ public sealed partial class SoccerModMvpPlugin
             {
                 var start = new Vector(x, 0.0f, kneeZ);
                 var end = new Vector(x, sign * 1600.0f, kneeZ);
-                var trace = Trace.TraceEndShape(start, end, null, new TraceOptions { InteractsWith = Masks.Solid });
+                var trace = Trace.TraceEndShape(ToPitchWorld(start), ToPitchWorld(end), _ball, new TraceOptions { InteractsWith = Masks.Solid });
                 Logger.LogInformation(
                     "[SM2DIAG] goal_measure_depth end={End} x={X:F0} hit={Hit} hitY={HitY:F1}",
                     sign > 0 ? "positive" : "negative",
                     x,
                     trace.DidHit(),
-                    trace.DidHit() ? trace.EndPos.Y : 0.0f);
+                    trace.DidHit() ? ToPitchLocal(trace.EndPos).Y : 0.0f);
             }
         }
 
         command.ReplyToCommand(
             $"[SM2DIAG] goal geometry measured - journal: goal_measure (crossbar), goal_measure_post (inner post X), goal_measure_depth (line/backstop Y). "
-            + $"Current: lineY={_goalLineY:F0} depth={_goalDepthRequired:F1} plane={GoalPlaneY:F1} halfWidth={_goalHalfWidthX:F0} maxZ={_goalApertureMaxZ:F0}");
+            + $"Current: postY={GoalPostY:F1} lineY={GoalLineNow:F1} plane={GoalPlaneNow:F1} halfWidth={GoalHalfWidthNow:F1} maxZ={GoalApertureMaxNow:F1}");
     }
 
     private void OnGoalCalibCommand(CCSPlayerController? player, CommandInfo command)
@@ -1806,7 +1811,7 @@ public sealed partial class SoccerModMvpPlugin
         {
             command.ReplyToCommand(
                 $"[SM] usage: css_sm2goal_calib <halfWidth> <maxHeight> [lineY] [depth] "
-                + $"(current: halfWidth={_goalHalfWidthX:F0} maxHeight={_goalApertureMaxZ:F0} lineY={_goalLineY:F0} depth={_goalDepthRequired:F1} -> plane={GoalPlaneY:F1})");
+                + $"(current: halfWidth={_goalHalfWidthX:F0} maxHeight={_goalApertureMaxZ:F0} lineY={_goalLineY:F0} depth={_goalDepthRequired:F1} -> effective line={GoalLineNow:F1} halfWidth={GoalHalfWidthNow:F1} plane={GoalPlaneNow:F1})");
             return;
         }
 
@@ -1824,7 +1829,7 @@ public sealed partial class SoccerModMvpPlugin
         }
         SaveMatchSettings("goal_calib_command");
         command.ReplyToCommand(
-            $"[SM] goal: halfWidth={_goalHalfWidthX:F0} maxHeight={_goalApertureMaxZ:F0} lineY={_goalLineY:F0} depth={_goalDepthRequired:F1} -> detection plane={GoalPlaneY:F1}");
+            $"[SM] goal: halfWidth={_goalHalfWidthX:F0} maxHeight={_goalApertureMaxZ:F0} lineY={_goalLineY:F0} depth={_goalDepthRequired:F1} -> effective line={GoalLineNow:F1} halfWidth={GoalHalfWidthNow:F1} plane={GoalPlaneNow:F1}");
     }
 
     private void OnGoalSwapCommand(CCSPlayerController? player, CommandInfo command)

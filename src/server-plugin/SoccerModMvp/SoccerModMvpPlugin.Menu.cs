@@ -256,14 +256,6 @@ public sealed partial class SoccerModMvpPlugin
 
     private HookResult OnMenuNumberKey(CCSPlayerController? player, int number, string source)
     {
-        // KeyMenu.cs: the radio panel and a css_N bind on the same key send the number twice;
-        // every key keeps the page of a radio-key player open for its timeout.
-        if (player is { IsValid: true } && KeyMenuOn)
-        {
-            if (KeyMenuRepeated(player.Slot, number, source == "radio" ? "radio" : "bind")) return HookResult.Handled;
-            KeyMenuTouch(player.Slot);
-        }
-
         if (player is not null && player.IsValid)
         {
             // Diagnostic: tells us from the log which of the two input paths
@@ -282,11 +274,25 @@ public sealed partial class SoccerModMvpPlugin
             return HookResult.Continue;
         }
 
-        if (_menuExpiryBySlot.TryGetValue(player.Slot, out var expiry) && Server.TickedTime > expiry)
+        if (_menuExpiryBySlot.TryGetValue(player.Slot, out var expiry) && Server.TickedTime >= expiry)
         {
             CloseMenu(player.Slot, "expired_on_keypress");
             ForgetMenuPages(player.Slot);
             return HookResult.Continue;
+        }
+
+        // Check expiry before extending it. A stray bind without a menu must
+        // not swallow the next radio call, and clicks are independent of binds.
+        if (UsesKeyMenu(player) != _drawnKeyMenus.Contains(player.Slot))
+        {
+            // The old layout can use 8/9 for actions instead of navigation.
+            DrawMenu(player, menu);
+            return HookResult.Handled;
+        }
+        if (UsesKeyMenu(player))
+        {
+            if (KeyMenuRepeated(player.Slot, number, source == "radio" ? "radio" : "bind")) return HookResult.Handled;
+            KeyMenuTouch(player.Slot);
         }
 
         var pages = UsesKeyMenu(player) ? BuildKeyMenuPages(menu) : BuildMenuPages(menu, UsesClickMenu(player));
@@ -380,6 +386,7 @@ public sealed partial class SoccerModMvpPlugin
     // the player who owned it has already left.
     private void MenuOnPlayerDisconnect(int slot)
     {
+        _drawnKeyMenus.Remove(slot);
         _openMenus.Remove(slot);
         _menuExpiryBySlot.Remove(slot);
         _menuNextRedrawBySlot.Remove(slot);
@@ -434,6 +441,7 @@ public sealed partial class SoccerModMvpPlugin
     {
         Logger.LogInformation("[SM2DIAG] menu_close slot={Slot} reason={Reason}", slot, reason);
         var closingKey = _openMenus.TryGetValue(slot, out var closing) ? closing.Key : null;   // KeyMenu.cs
+        _drawnKeyMenus.Remove(slot);
         _openMenus.Remove(slot);
         _menuExpiryBySlot.Remove(slot);
         _menuNextRedrawBySlot.Remove(slot);
@@ -444,9 +452,8 @@ public sealed partial class SoccerModMvpPlugin
         if (Utilities.GetPlayerFromSlot(slot) is { IsValid: true } player)
         {
             if (!KeyMenuCoverAfterClose(player, reason, closingKey)) HideKeyMenu(player);
-            if (UsesKeyMenu(player)) { }
-            else if (UsesClickMenu(player)) HideClickMenu(player);
-            else ClearMenuSurface(player, EffectiveMenuRenderMode);
+            if (_clickMenuPanel?.IsOpen(player) == true || _clickMenuViaBuyMenu.Contains(slot)) HideClickMenu(player);
+            else if (!UsesKeyMenu(player)) ClearMenuSurface(player, EffectiveMenuRenderMode);
         }
     }
 
@@ -476,8 +483,10 @@ public sealed partial class SoccerModMvpPlugin
             player.PrintToChat($" [SM] Spectator number keys: run {SpectatorMenuKeysCommand} in your own console once.");
             player.PrintToChat(" [SM] You can also select the shown number through chat (!1 to !9, !0 to close). !menukeys shows setup.");
         }
+        // A new panel supersedes an unfinished crosshair action.
+        if (_aimPicks.Remove(player.Slot)) player.PrintToCenter(" ");
         _openMenus[player.Slot] = menu;
-        _menuExpiryBySlot[player.Slot] = KeyMenuExpiryOnOpen(player.Slot)
+        _menuExpiryBySlot[player.Slot] = (UsesKeyMenu(player) ? KeyMenuExpiryOnOpen(player.Slot) : null)
             ?? (_menuParity.KeepMenusOpen ? double.PositiveInfinity : Server.TickedTime + MenuTimeoutSeconds);
         _menuNextRedrawBySlot[player.Slot] = 0.0;
         // Page one for a new menu; the remembered page when this menu
@@ -657,12 +666,13 @@ public sealed partial class SoccerModMvpPlugin
 
         if (page.HasBack)
         {
-            lines.Add((page.BackKey, page.BackGoesToParent ? "Back" : "Prev", true));
+            var back = page.BackGoesToParent ? "Back" : "Prev";
+            lines.Add((page.BackKey, !page.HasNext ? MenuText.PageLabel(back, page.PageIndex, page.TotalPages, page.UsesClassicKeys) : back, true));
         }
 
         if (page.HasNext)
         {
-            lines.Add((page.NextKey, "Next", true));
+            lines.Add((page.NextKey, MenuText.PageLabel("Next", page.PageIndex, page.TotalPages, page.UsesClassicKeys), true));
         }
 
         return lines;
@@ -742,6 +752,8 @@ public sealed partial class SoccerModMvpPlugin
     // panel can't expire client-side between two redraws.
     private const int MenuPanelDurationSeconds = 5;
 
+    private readonly HashSet<int> _drawnKeyMenus = new();
+
     private void DrawMenu(CCSPlayerController player, NumberMenu menu)
     {
         if (!player.IsValid)
@@ -753,9 +765,12 @@ public sealed partial class SoccerModMvpPlugin
         RemoveSprintBar(player.Slot);
         if (UsesKeyMenu(player))
         {
+            if (_clickMenuPanel?.IsOpen(player) == true) HideClickMenu(player);
+            _drawnKeyMenus.Add(player.Slot);
             DrawKeyMenu(player, menu);
             return;
         }
+        _drawnKeyMenus.Remove(player.Slot);
         HideKeyMenu(player); // a page drawn while he was alive
         if (UsesClickMenu(player))
         {
@@ -984,6 +999,7 @@ public sealed partial class SoccerModMvpPlugin
     {
         _menuGameRulesProxy = null;
         _menuFlickerSuppressionActive = false;
+        _drawnKeyMenus.Clear();
         _openMenus.Clear();
         _menuExpiryBySlot.Clear();
         _menuNextRedrawBySlot.Clear();
@@ -991,6 +1007,10 @@ public sealed partial class SoccerModMvpPlugin
         _menuNextRefreshBySlot.Clear();
         _menuRenderCache.Clear();
         _menuPageMemory.Clear();
+        _aimPicks.Clear();
+        _clickMenuViaBuyMenu.Clear();
+        _keyMenuTouched.Clear();
+        _keyMenuLastKey.Clear();
         _classicHudPayloadEntities.Clear();
         _classicHudScriptEntity = null;
         _classicHudLayoutEntity = null;
@@ -1013,6 +1033,7 @@ public sealed partial class SoccerModMvpPlugin
                 ClearMenuSurface(player, EffectiveMenuRenderMode);
             }
         }
+        _drawnKeyMenus.Clear();
         _openMenus.Clear();
         MenuRemoveClassicHudEntities();
     }
@@ -1083,7 +1104,7 @@ public sealed partial class SoccerModMvpPlugin
         var now = (double)Server.TickedTime;
         foreach (var slot in _openMenus.Keys.ToArray())
         {
-            if (_menuExpiryBySlot.TryGetValue(slot, out var expiry) && now > expiry)
+            if (_menuExpiryBySlot.TryGetValue(slot, out var expiry) && now >= expiry)
             {
                 CloseMenu(slot, "expired_on_tick");
                 ForgetMenuPages(slot);
@@ -1096,6 +1117,13 @@ public sealed partial class SoccerModMvpPlugin
                 CloseMenu(slot, "player_or_menu_missing_on_tick");
                 ForgetMenuPages(slot);
                 continue;
+            }
+
+            // Death, spectating or respawning can switch panels while a page
+            // stays open. Redraw once, including persistent panels.
+            if (UsesKeyMenu(inputPlayer) != _drawnKeyMenus.Contains(slot))
+            {
+                DrawMenu(inputPlayer, inputMenu);
             }
 
             // Periodic in-place rebuild (Match Log): re-run the opener on the
@@ -1114,7 +1142,7 @@ public sealed partial class SoccerModMvpPlugin
                 {
                     _menuNextRefreshBySlot[slot] = now + refreshed.AutoRefreshSeconds;
                     // A refresh is not the player's doing: the page keeps the time it had left (KeyMenu.cs).
-                    if (KeyMenuOn && expiry > 0.0 && _menuExpiryBySlot.ContainsKey(slot)) _menuExpiryBySlot[slot] = expiry;
+                    if (expiry > 0.0 && _menuExpiryBySlot.ContainsKey(slot)) _menuExpiryBySlot[slot] = expiry;
                 }
                 continue;
             }
@@ -1202,22 +1230,7 @@ public sealed partial class SoccerModMvpPlugin
 
             if (requestedMode is { } mode && mode != _menuRenderMode)
             {
-                var previousRenderer = EffectiveMenuRenderMode;
-                foreach (var slot in _openMenus.Keys.ToArray())
-                {
-                    if (Utilities.GetPlayerFromSlot(slot) is { IsValid: true } menuPlayer)
-                    {
-                        ClearMenuSurface(menuPlayer, previousRenderer);
-                    }
-                }
-                _openMenus.Clear();
-                _menuExpiryBySlot.Clear();
-                _menuNextRedrawBySlot.Clear();
-                _menuPageBySlot.Clear();
-                _menuNextRefreshBySlot.Clear();
-                _menuRenderCache.Clear();
-                _menuPageMemory.Clear();
-
+                ResetOpenMenusForRendererChange();
                 _menuRenderMode = mode;
                 if (mode == MenuRenderMode.Classic)
                 {
@@ -1574,7 +1587,7 @@ public sealed partial class SoccerModMvpPlugin
     private void OpenMatchMenu(CCSPlayerController player)
     {
         if (!RequirePublicControl(player)) return;
-        var menu = new NumberMenu { Title = KeyMenuOn ? "Soccer Mod - Match" : "Soccer Mod - Admin - Match", OnBack = OpenAdminOrMainMenu };
+        var menu = new NumberMenu { Title = UsesKeyMenu(player) ? "Soccer Mod - Match" : "Soccer Mod - Admin - Match", OnBack = OpenAdminOrMainMenu };
         menu.Add("Start / Stop", p =>
         {
             if (!RequirePublicControl(p)) return;
@@ -1852,18 +1865,16 @@ public sealed partial class SoccerModMvpPlugin
     private void OpenAdminOrMainMenu(CCSPlayerController player)
     {
         // key menu: Match, Cap, Training, Referee and Reload Map are on the first page for admins too
-        if (!KeyMenuOn && HasFlag(player.AuthorizedSteamID?.SteamId64 ?? 0UL, "admin")) OpenAdminMenu(player);
+        if (!UsesKeyMenu(player) && HasFlag(player.AuthorizedSteamID?.SteamId64 ?? 0UL, "admin")) OpenAdminMenu(player);
         else OpenMainMenu(player);
     }
 
     private void OpenAdminMenu(CCSPlayerController player)
     {
-        // 2026-09-26 owner order: Match, Cap, Referee, Training, Settings,
-        // Reload Map, then the rest. Match and Cap live only here for admins;
-        // Reload Map (owner, 2026-09-26) is for SoccerMod admins only.
+        // Spectators and dead admins use the fallback menu even when the radio menu is enabled.
         var menu = new NumberMenu { Title = "Soccer Mod - Admin", OnBack = OpenMainMenu };
         // Key menu (KeyMenu.cs): these four and Reload Map are on the first page, not here.
-        var onFirstPage = KeyMenuOn;
+        var onFirstPage = UsesKeyMenu(player);
         if (!onFirstPage && HasPublicControl(player)) menu.Add("Match" + AccessTag(player, "SM"), OpenMatchMenu);
         if (!onFirstPage && _menuParity.IngameCap && !IsWebsiteCapActive() && HasPublicControl(player)) menu.Add("Cap" + AccessTag(player, "SM"), OpenCapMenu);
         if (!onFirstPage && HasFlag(player.AuthorizedSteamID?.SteamId64 ?? 0UL, "match"))

@@ -3,6 +3,21 @@ using System.Collections;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 
+if (args.Contains("--xsl"))
+{
+    XslTrialChecks.Run();
+    ArenaChecks.Run();
+    GoalGeometryChecks.Run();
+    KitPrecacheChecks.Run();
+    GoalkeeperSprintChecks.Run();
+    MapProfileChecks.Run();
+    BallFeelDialChecks.Run();
+    BallPhysicsRegression.Run();
+    GroundBounceChecks.Run();
+    AirborneKickChecks.Run();
+    return;
+}
+
 AirborneKickChecks.Run();
 AtmosphereRulesChecks.Run();
 MapProfileChecks.Run();
@@ -14,6 +29,7 @@ BalancedBallChecks.Run();
 BallFeelChecks.Run();
 CannonGoalChecks.Run();
 HeldKnifeChecks.Run();
+ArenaChecks.Run();
 GoalGeometryChecks.Run();
 BallFeelDialChecks.Run();
 KitPrecacheChecks.Run();
@@ -124,7 +140,7 @@ if ((bool)pluginType.GetMethod("TryParseTeamModelMode", BindingFlags.Static | Bi
 Console.WriteLine("Football kit resolution checks passed (11 scenarios).");
 
 foreach (var name in new[] { "_gkSavesBySlot", "_goalsBySlot", "_forfeitVotes", "_playerPositions",
-    "_lastAcceptedKickTimeBySlot", "_lastKickCooldownBySlot", "_playersNearBall", "_playersPushingBall" })
+    "_lastAcceptedKickTimeBySlot", "_lastKickCooldownBySlot", "_playersNearBall", "_playersPushingBall", "_pawnApproachSamples" })
     InitializeField(name);
 foreach (var name in new[] { "_lastKickerSlot", "_secondLastKickerSlot", "_gkArmedSaverSlot" })
     Field(name).SetValue(plugin, 7);
@@ -304,9 +320,7 @@ var tuning = Call("CaptureBallTuning");
 var tuningType = tuning.GetType();
 var tuningValues = (Dictionary<string, float>)tuningType.GetProperty("Values")!.GetValue(tuning)!;
 bool TuningValid() => (bool)Call("ValidateBallTuning", tuning);
-// 59 dials since the 2026-09 workbench additions (the count check still said 56);
-// 68 with the 2026-09-29 ball feel dials.
-if (!TuningValid() || dials.Length != 68) throw new Exception("Every workbench dial must accept its documented minimum.");
+if (!TuningValid() || dials.Length != 74) throw new Exception("Every workbench dial must accept its documented minimum.");
 foreach (var bad in new[] { float.NaN, float.PositiveInfinity, -1f, 99999f })
 {
     tuningValues["ballPushMaxSpeed"] = bad;
@@ -448,10 +462,13 @@ Call("StartKickoffRestriction", kickoffCt);
 for (var tick = 0; tick < 6400; tick++) Call("MaintainKickoffOutline");
 if (!(bool)Field("_kickoffRestrictionActive").GetValue(plugin)!)
     throw new Exception("Visual maintenance or hidden outlines must not expire an untouched kickoff.");
-Call("ClearKickoffRestrictionOnTouch", Enum.ToObject(kickoffTeamType, 1));
+Call("ApplyKickoffTouch", kickoffCt, true);
+if (!(bool)Field("_kickoffRestrictionActive").GetValue(plugin)!)
+    throw new Exception("A touch before a pending round restart cannot release the next kickoff.");
+Call("ApplyKickoffTouch", Enum.ToObject(kickoffTeamType, 1), false);
 if (!(bool)Field("_kickoffRestrictionActive").GetValue(plugin)!)
     throw new Exception("A spectator is not a ball contact that releases kickoff.");
-Call("ClearKickoffRestrictionOnTouch", kickoffT);
+Call("ApplyKickoffTouch", kickoffT, false);
 if ((bool)Field("_kickoffRestrictionActive").GetValue(plugin)!)
     throw new Exception("An accepted playing-team ball contact must release kickoff.");
 Call("StartKickoffRestriction", kickoffCt);
@@ -459,7 +476,7 @@ Call("CompleteKickoffRestriction", "ball_activity");
 Call("MaintainKickoffOutline");
 if ((bool)Field("_kickoffRestrictionActive").GetValue(plugin)!)
     throw new Exception("Maintenance must never resurrect a completed kickoff.");
-Console.WriteLine("Kickoff lifetime checks passed (4 scenarios).");
+Console.WriteLine("Kickoff lifetime checks passed (5 scenarios).");
 
 if (SprintBarView.Text(100) != "[|||||||||| 100% ||||||||||]" || SprintBarView.Text(0) != "[.......... 0% ..........]"
     || SprintBarView.Text(55) != "[|||||||||| 55% |.........]") throw new Exception("Sprint bar must reflect actual stamina in twenty segments.");

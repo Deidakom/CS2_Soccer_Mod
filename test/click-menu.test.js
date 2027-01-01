@@ -20,9 +20,9 @@ test('clicks go through the same key dispatch as number keys', () => {
   assert.match(click, /OnMenuNumberKey\(player, number, "click"\)/);
   assert.match(click, /OnMenuCloseKey\(player, "click"\)/);
   const menu = plugin('SoccerModMvpPlugin.Menu.cs');
-  assert.match(menu, /var pages = BuildMenuPages\(menu, UsesClickMenu\(player\)\);/);
+  assert.match(menu, /var pages = UsesKeyMenu\(player\) \? BuildKeyMenuPages\(menu\) : BuildMenuPages\(menu, UsesClickMenu\(player\)\);/);
   assert.match(menu, /if \(UsesClickMenu\(player\)\)\s*\{\s*DrawClickMenu\(player, menu\);\s*return;\s*\}/);
-  assert.match(menu, /if \(UsesClickMenu\(player\)\) HideClickMenu\(player\);/);
+  assert.match(menu, /_clickMenuViaBuyMenu\.Contains\(slot\)\) HideClickMenu\(player\);/);
 });
 
 test('the clickable menu is on by default (layout ships in the jersey Workshop item), testers per player', () => {
@@ -39,7 +39,7 @@ test('the layout follows the custom_hud_layout rules', () => {
   assert.match(xml, /<Panel class="sm-screen" hittest="false">/); // root child has no id
   for (let i = 1; i <= 7; i++) {
     assert.match(xml, new RegExp(`<Button id="sm_row_${i}" class="sm-row[^"]*">`));
-    assert.match(xml, new RegExp(`<Label id="sm_row_${i}_text" class="sm-option" text="\{s:text\}" />`));
+    assert.match(xml, new RegExp(`<Label id="sm_row_${i}_text" class="sm-option" text="\{s:label\}" /><Label id="sm_row_${i}_value" class="sm-value" text="\{s:text\}" />`));
   }
   assert.doesNotMatch(xml, /sm_row_8|sm_row_9/); // navigation has its own bar
   assert.match(xml, /<Panel id="sm_nav" class="sm-nav">/);
@@ -75,7 +75,7 @@ test('navigation bar: Back/Previous is key 8, Next is key 9, page count in the m
 
 test('aim options free the view and wait for a click; testers are saved', () => {
   const menu = plugin('SoccerModMvpPlugin.Menu.cs');
-  assert.match(menu, /if \(option\.NeedsAim && UsesClickMenu\(player\)\)\s*\{\s*CloseMenu\(slot, "aim_pick"\);\s*BeginAimPick\(player, option, menu\);/);
+  assert.match(menu, /if \(option\.NeedsAim && UsesClickMenu\(player\) && !UsesKeyMenu\(player\)\).*\s*\{\s*CloseMenu\(slot, "aim_pick"\);\s*BeginAimPick\(player, option, menu\);/);
   const click = plugin('SoccerModMvpPlugin.ClickMenu.cs');
   assert.match(click, /\(pressed & \(PlayerButtons\.Attack \| PlayerButtons\.Use\)\) != 0/);
   assert.match(click, /\(pressed & PlayerButtons\.Attack2\) != 0/);
@@ -103,4 +103,22 @@ test('first join points at !binds and !links instead of printing bind lines in c
   const reminder = menu.slice(menu.indexOf('private void MenuMaybeSendBindReminder'), menu.indexOf('private void CloseMenu'));
   assert.ok(reminder.includes('!binds') && reminder.includes('!links'));
   assert.ok(!reminder.includes('MenuSendBindInstructions(player)'));
+});
+
+test('spectators retain admin actions and Back even on radio-enabled servers', () => {
+  const menu = plugin('SoccerModMvpPlugin.Menu.cs');
+  assert.ok(menu.includes('var onFirstPage = UsesKeyMenu(player);'));
+  assert.ok(menu.includes('if (!UsesKeyMenu(player) && HasFlag('));
+  assert.ok(plugin('SoccerModMvpPlugin.MapSelect.cs').includes('if (admin && !UsesKeyMenu(player)) back = OpenAdminMenu'));
+  const keys = plugin('SoccerModMvpPlugin.KeyMenu.cs');
+  assert.ok(keys.includes('!_clickMenuViaBuyMenu.Contains(player.Slot)'));
+  assert.ok(keys.includes('IsAlive(player.PlayerPawn.Value)'));
+});
+
+test('expired keys cannot renew menus and a new menu cancels pending aim', () => {
+  const menu = plugin('SoccerModMvpPlugin.Menu.cs');
+  const press = menu.split('private HookResult OnMenuNumberKey')[1].split('private int NormalizePageIndex')[0];
+  assert.match(press, /Server\.TickedTime >= expiry[\s\S]*return HookResult\.Continue;[\s\S]*KeyMenuTouch\(player\.Slot\)/);
+  assert.match(menu, /_aimPicks\.Remove\(player\.Slot\)[^\n]*\s*_openMenus\[player\.Slot\] = menu/);
+  assert.match(menu, /if \(expiry > 0\.0 && _menuExpiryBySlot\.ContainsKey\(slot\)\) _menuExpiryBySlot\[slot\] = expiry/);
 });

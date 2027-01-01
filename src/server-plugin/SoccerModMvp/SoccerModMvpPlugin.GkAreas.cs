@@ -95,6 +95,12 @@ public sealed partial class SoccerModMvpPlugin
         _heldKnifeSwings.Remove(slot);
         _playersNearBall.Remove(slot);
         _playersPushingBall.Remove(slot);
+        _pawnApproachSamples.Remove(slot);
+        if (_contacts is not null) foreach (var contact in _contacts.Values)
+        {
+            if (contact.LastKickerSlot == slot) contact.LastKickerSlot = -1;
+            contact.Rewind.ClearPlayerSlot(slot);
+        }
     }
 
     // Returns the box for the team that is DEFENDING at the given goal

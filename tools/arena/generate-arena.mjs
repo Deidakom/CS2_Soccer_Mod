@@ -53,7 +53,9 @@ if (args.addon) {
 if (args.preview) {
   fs.mkdirSync(args.preview, { recursive: true });
   const groups = new Map();
-  for (const f of scene.faces) {
+  const visible = args.includeWorld === "yes" ? [...scene.faces, ...world.scene.faces] : scene.faces;
+  for (const f of visible) {
+    if (f.physOnly) continue;
     if (!groups.has(f.material)) groups.set(f.material, { data: [], twoSided: false });
     const g = groups.get(f.material); g.twoSided ||= f.twoSided;
     for (let k = 1; k + 1 < f.pts.length; k++) for (const v of [0, k, k + 1]) g.data.push(...f.pts[v], ...f.n, ...f.uvs[v]);

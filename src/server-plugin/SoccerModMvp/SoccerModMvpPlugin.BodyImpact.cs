@@ -306,7 +306,7 @@ public sealed partial class SoccerModMvpPlugin
             }
 
             // Player knockback, in the ball's own travel direction.
-            if (knifePlayerSlot is null) NewBallContact(ball);
+            if (knifePlayerSlot is null) NewBallContact(ball, rewindTouchSlot: player.Slot);
             var pushAmount = Math.Min(ballSpeed * _ballImpactPlayerPushRatio, _ballImpactPlayerPushMax);
             var dirX = ballVelocity.X / planarBallSpeed;
             var dirY = ballVelocity.Y / planarBallSpeed;

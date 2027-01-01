@@ -64,9 +64,20 @@ public sealed partial class SoccerModMvpPlugin
             {
                 _menuParity.BuyKeyMenu = arg == "on";
                 SaveJsonAtomic(MenuParityFile, _menuParity);
-                if (_menuParity.BuyKeyMenu) StartClickMenuBridge(true);
+                if (_menuParity.BuyKeyMenu)
+                {
+                    StartClickMenuBridge(true);
+                    foreach (var connected in Utilities.GetPlayers().Where(p => p.IsValid && !p.IsBot))
+                        UpdateClickMenuGrant(connected);
+                }
                 else if (_clickMenuBridgeStarted && _clickMenuBridge is not null)
                 {
+                    foreach (var slot in _clickMenuViaBuyMenu.ToArray())
+                    {
+                        CloseMenu(slot, "buy_menu_disabled");
+                        ForgetMenuPages(slot);
+                    }
+                    _clickMenuViaBuyMenu.Clear();
                     _clickMenuBridge.Stop(this);
                     _clickMenuBridgeStarted = false;
                     Server.ExecuteCommand("mp_buytime 0");
@@ -247,6 +258,10 @@ public sealed partial class SoccerModMvpPlugin
 
     private void ResetOpenMenusForRendererChange()
     {
+        _aimPicks.Clear();
+        _menuPageMemory.Clear();
+        _keyMenuTouched.Clear();
+        _keyMenuLastKey.Clear();
         foreach (var slot in _openMenus.Keys.ToArray()) CloseMenu(slot, "renderer_change");
     }
 
@@ -350,7 +365,7 @@ public sealed partial class SoccerModMvpPlugin
 
     private void OnClickMenuClicked(CCSPlayerController player, string buttonId)
     {
-        if (!player.IsValid) return;
+        if (!player.IsValid || !UsesClickMenu(player) || UsesKeyMenu(player)) return;
         Logger.LogInformation("[SM2DIAG] click_menu_click slot={Slot} button={Button}", player.Slot, buttonId);
         // A click can only come from our Workshop layout: proof the player
         // has the Workshop item (WorkshopNotice.cs).

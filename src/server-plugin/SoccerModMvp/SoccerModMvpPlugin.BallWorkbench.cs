@@ -75,6 +75,7 @@ public sealed partial class SoccerModMvpPlugin
         new("ballImpactBounceMaxVertical", "Dribbling and impact", "Player bounce vertical limit", 0f, 2000f, 25f, () => _ballImpactBounceMaxVertical, v => _ballImpactBounceMaxVertical = v),
         new("ballImpactFriction", "Dribbling and impact", "Body rebound friction (0 = old flat retention)", 0f, 1f, .05f, () => _ballImpactFriction, v => _ballImpactFriction = v),
         new("ballImpactSoftMinSpeed", "Dribbling and impact", "Slow balls bounce off players from (u/s, 0 = old: none)", 0f, 150f, 5f, () => _ballImpactSoftMinSpeed, v => _ballImpactSoftMinSpeed = v),
+        new("ballPushSmoothStart", "Dribbling and impact", "Fade start boost as ball rolls (0 = old)", 0f, 1f, 1f, () => _ballPushSmoothStart, v => _ballPushSmoothStart = v, true),
         new("ballPushMinSpeed", "Dribbling and impact", "Body push minimum on a dead ball (u/s, 135 = old)", 0f, 300f, 5f, () => _ballPushMinSpeed, v => _ballPushMinSpeed = v),
         new("ballPushApproachTicks", "Dribbling and impact", "Body push: approach speed from last N ticks (0 = old)", 0f, 8f, 1f, () => _ballPushApproachTicks, v => _ballPushApproachTicks = v, true),
         new("ballPushPlayerSlowdown", "Dribbling and impact", "Pushback: player loses this share of his run-in at a push (CS:S 0.8, 0 = old)", 0f, 1f, .05f, () => _ballPushPlayerSlowdown, v => _ballPushPlayerSlowdown = v),
@@ -197,6 +198,7 @@ public sealed partial class SoccerModMvpPlugin
                 if (SaveJsonAtomic(BallPresetsFile, copy)) _ballPresets = copy;
             }
         }
+        AddCommand("css_sm2ball_xsl", "Server console: XSL B1 trial (status|apply|restore).", OnXslTrial);
         AddCommand("css_sm2ball_tune", "Root: list tuning or set <key> <value>.", (player, command) =>
         {
             if (!RequirePermission(player, command, "root")) return;

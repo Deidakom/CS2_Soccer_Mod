@@ -146,3 +146,13 @@ export const TRUSS_STATIONS = (() => {
   for (const b of RING.blocks) out.push(b[Math.floor(b.length / 2)]);
   return [...new Set(out)].sort((a, b) => a - b);
 })();
+
+// Waving banners: under the roof edge at both ends, left and right of the video wall (the plugin hangs
+// them, generate-arena-plugin.mjs). lib/crown.mjs keeps the floodlight banks clear of them.
+export const BANNER = { width: 64, height: 180 };
+const bannerEdge = roofD(1) + 2;
+const stationAtX = (x, north) => { let best = 0, bd = 1e9; for (let k = 0; k <= N * 16; k++) { const p = P(k / 16, bannerEdge, 0); if ((p[1] > 0) !== north) continue; const d = Math.abs(p[0] - x); if (d < bd) { bd = d; best = k / 16; } } return best; };
+export const BANNERS = [1, -1].flatMap((side) => [-1100, -546, 546, 1100].map((x) => {
+  const i = stationAtX(x, side > 0), p = P(i, bannerEdge - 4, roofZ(Math.round(i), 1) - 34);
+  return { i, x: p[0], y: p[1], z: p[2] };
+}));

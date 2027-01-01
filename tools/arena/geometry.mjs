@@ -5,6 +5,7 @@ import {
   FLOOR, PARAPET, WALK0, LOWER, LOWER_TOP, BOXES, FASCIA, WALK1, UPPER, UPPER_TOP, BACKWALL, ROOF, SEAT, TUNNEL_HALF,
 } from "./layout.mjs";
 import { Scene, vec } from "./lib/mesh.mjs";
+import { buildCrown } from "./lib/crown.mjs";
 import { inGate, WM, WORLD_SKY } from "./world.mjs";
 
 const { N, kinds, blocks, blockOf, stations: ST } = RING;
@@ -247,6 +248,13 @@ export function buildArena() {
   ringBand(WR, eOut, eBot, eOut, (i) => roofZ(i, 1) - ROOF.deck, "out", { sv: 64, v0: 1, v1: 0 });
   ringBand(M("floodlight"), eIn, eBot, eOut, eBot, "down", { su: 64, v0: 0, v1: 1 });
   ringBand(WR, eIn, eTop, eOut, eTop, "up", { sv: 64, v0: 0, v1: 1 });
+  // Recessed luminous trim and projecting louvres along the inner eave.
+  // All decorative geometry is outside the pitch and non-solid.
+  const fasciaZ = h => i => eBot(i) + h;
+  ringBand(M("fascia"), eIn-1, fasciaZ(2), eIn-1, fasciaZ(32), "in", {su:128,v0:1,v1:0});
+  ringBand(M("edge_light"), eIn-2, fasciaZ(6), eIn-2, fasciaZ(10), "in", {su:128,v0:1,v1:0});
+  ringBand(WR, eIn-5, fasciaZ(30), eIn, fasciaZ(30), "down", {su:128,v0:1,v1:0});
+  ringBand(WR, eIn-5, fasciaZ(30), eIn-5, fasciaZ(35), "in", {su:128,v0:1,v1:0});
   // purlins
   for (const u of [0.2, 0.35, 0.5, 0.74, 0.87]) {
     const d = roofD(u), zt = (i) => roofZ(i, u) - ROOF.deck, zb = (i) => roofZ(i, u) - ROOF.deck - 14;
@@ -281,6 +289,8 @@ export function buildArena() {
     // 2026-10-18 owner ("invisible wall before the exit"): no fin in a gate opening (one stood in the middle of gate A)
     if (!inGate(i) && !inGate(i - 1)) scene.prism(M("fin"), [fin(0, -1, FLOOR), fin(56, -1, FLOOR), fin(56, 1, FLOOR), fin(0, 1, FLOOR)], [fin(0, -1, fz), fin(34, -1, fz), fin(34, 1, fz), fin(0, 1, fz)], 128, {}, ["bottom", "s3"]);
   }
+
+  buildCrown(scene);
 
   // ---- video walls over both ends ---------------------------------------------------------------
   const screens = [];
@@ -376,7 +386,13 @@ const PX = 44, TEXT_ROW0 = 3, TEXT_ROWS_PER_PX = 2;
 // colour of one seat: tier 0 lower / 1 upper, row, S = position on the front curve, n = station normal there
 export function seatColour(tier, row, S, nx, ny) {
   const end = ny * ny, team = ny > 0 ? "red" : "blue";
-  if (tier === 0 && (row === 7 || row === 8)) return "white";
+  if (tier === 0) {
+    // A continuous folded sash wrapping the lower bowl.
+    const phase = ((S / RING.perimeter * 16) % 1 + 1) % 1;
+    const crest = Math.round(5 + 6 * Math.abs(phase - .5));
+    if (row === crest) return "white";
+    if (row === crest - 1 || row === crest - 2) return team;
+  }
   if (tier === 1 && end < 0.2) {
     const side = nx > 0 ? "east" : "west", word = WORDS[side], cols = word.length * 6 - 1;
     const mid = side === "east" ? 0 : RING.perimeter / 2;
