@@ -103,9 +103,10 @@ export function buildArena() {
     return [dx * t, dy * t];
   };
   const surround = (i) => roundPoint(front(i), SURROUND.a, SURROUND.b, SURROUND.r);
-  groundRing(M("surround_grass"), pitchEdge, surround, FLOOR, 166.4, { which: "inner", x: PITCH.x, y: PITCH.y }, { solid: true });
-  // the strip under the benches: sharp dark granite slabs (was a blurry grey tarmac)
-  groundRing(WM("plaza_granite_dark"), surround, front, FLOOR, 256, null, { solid: true });
+  // 2027-01-01 owner: the red track of the CS:S map all round the pitch, up to the stands
+  groundRing(M("surround_track"), pitchEdge, surround, FLOOR, 166.4, { which: "inner", x: PITCH.x, y: PITCH.y }, { solid: true });
+  // the strip under the benches: the same track
+  groundRing(M("surround_track"), surround, front, FLOOR, 166.4, null, { solid: true });
   const facadeFoot = (i) => { const p = P(i, BACKWALL.d1, 0); return [p[0], p[1]]; };
   const skyEdge = (i) => rectPoint(facadeFoot(i), SKY.x, SKY.y);
   // 2026-10-18: granite slab paving from the Blender material library (tools/blender/materials/outside.mjs)

@@ -30,9 +30,9 @@ public sealed partial class SoccerModMvpPlugin
 
     private bool BallSkinAvailableFor(CCSPlayerController player) => _ballSkinPrecached && (!_ballSkinLooseOnly || IsOwner(player));
 
-    // 0 = the map ball, 1.. = skin 0.. of the model. 2026-10-18 owner: Trionda is the default,
-    // the map ball is the option (an explicit 0 is stored for it).
-    private const int BallSkinDefault = 1;
+    // 0 = the map ball, 1.. = skin 0.. of the model. 2027-01-01 owner: the stadium's own map ball
+    // is the default; Trionda 2026 remains selectable in the ball menu.
+    private const int BallSkinDefault = 0;
     private int BallSkinOf(CCSPlayerController player)
     {
         if (!BallSkinAvailableFor(player)) return 0;
