@@ -39,6 +39,12 @@ const MATERIALS = {
   apron: { make: tarmac, rough: 0.9, normal: 1 },
   // the grass strip beside the pitch (2026-10-18): the same sharp blades as the pitch in one mid green
   surround_grass: { make: () => grassImage(2048, bladeField(2048, () => 0, 480000, 14), () => GRASS_MID, 314), rough: 0.95, normal: 1.1 },
+  // 2027-01-01: the red track round the pitch, in the colour of the CS:S map (the Workshop build uses its
+  // very image, outside_track.vtf)
+  surround_track: { make: () => { const n = makeNoise(2027); return new Img(1024, 1024).fill((x, y, u, v) => {
+    const k = (n(u, v, 16) - 0.5) * 30 + (n(u, v, 256) - 0.5) * 36;
+    return [125 + k, 54 + k * 0.45, 42 + k * 0.35];
+  }); }, rough: 0.95 },
   plaza: { make: pavers, rough: 0.9, normal: 1.2 },
   seat_red: { make: () => seat([196, 30, 34]), rough: 0.42, alphaTest: 0.5, twoSided: true },
   seat_blue: { make: () => seat([30, 70, 176]), rough: 0.42, alphaTest: 0.5, twoSided: true },
