@@ -17,10 +17,37 @@ import { polyNormal } from "./lib/mesh.mjs";
 const addon = process.argv[2];
 if (!addon) { console.error("usage: generate-arena-plugin-assets.mjs <content addon dir>"); process.exit(1); }
 const DIR = "models/soccermod_arena", M = (n) => `materials/soccermod_arena/${n}.vmat`;
-const write = (name, faces) => {
+const write = (name, faces, darkerSkin = false) => {
   const d = path.join(addon, DIR); fs.mkdirSync(d, { recursive: true });
   fs.writeFileSync(path.join(d, `${name}.dmx`), staticDmx(name, faces));
-  fs.writeFileSync(path.join(d, `${name}.vmdl`), staticVmdl(DIR, name, false));
+  let vmdl = staticVmdl(DIR, name, false);
+  if (darkerSkin) {
+    const mg = `\t\t\t{
+\t\t\t\t_class = "MaterialGroupList"
+\t\t\t\tchildren =
+\t\t\t\t[
+\t\t\t\t\t{
+\t\t\t\t\t\t_class = "DefaultMaterialGroup"
+\t\t\t\t\t\tremaps = [  ]
+\t\t\t\t\t\tuse_global_default = false
+\t\t\t\t\t\tglobal_default_material = ""
+\t\t\t\t\t},
+\t\t\t\t\t{
+\t\t\t\t\t\t_class = "MaterialGroup"
+\t\t\t\t\t\tname = "darker"
+\t\t\t\t\t\tremaps =
+\t\t\t\t\t\t[
+\t\t\t\t\t\t\t{ from = "materials/soccermod_arena/pitch_dark.vmat" to = "materials/soccermod_arena/pitch_dark_d.vmat" },
+\t\t\t\t\t\t\t{ from = "materials/soccermod_arena/pitch_mid.vmat" to = "materials/soccermod_arena/pitch_mid_d.vmat" },
+\t\t\t\t\t\t\t{ from = "materials/soccermod_arena/pitch_light.vmat" to = "materials/soccermod_arena/pitch_light_d.vmat" },
+\t\t\t\t\t\t]
+\t\t\t\t\t},
+\t\t\t\t]
+\t\t\t},
+`;
+    vmdl = vmdl.replace('\t\t\t{\n\t\t\t\t_class = "RenderMeshList"', mg + '\t\t\t{\n\t\t\t\t_class = "RenderMeshList"');
+  }
+  fs.writeFileSync(path.join(d, `${name}.vmdl`), vmdl);
   console.log(`${DIR}/${name}: ${faces.length} faces`);
 };
 const face = (material, pts, uvs) => ({ material, pts, uvs, n: polyNormal(pts) });
@@ -58,6 +85,8 @@ const ccw = (p) => { let a = 0; for (let i = 0; i < p.length; i++) { const q = p
 const floor = (material, poly, z = 0, tile = TILE) => { const p = ccw(poly); return { material, pts: p.map((q) => [q[0], q[1], z]), uvs: p.map((q) => [q[0] / tile, -q[1] / tile]), n: [0, 0, 1] }; };
 const band = (v, w) => Math.floor(v / w) & 1;
 const designs = {
+  // uniform stadium grass using the same csgo_complex shader as the patterned designs
+  classic: () => [floor(SHADES[1], OUTLINE)],
   // bands across the pitch, 166.4 wide
   stripes: () => { const out = []; for (let j = -2; -HY + j * 166.4 < HY; j++) { const p = clip([[-HX, -HY + j * 166.4], [HX, -HY + j * 166.4], [HX, -HY + (j + 1) * 166.4], [-HX, -HY + (j + 1) * 166.4]]); if (p) out.push(floor(SHADES[(j & 1) * 2], p)); } return out; },
   // bands along the touchlines, 160 wide
@@ -103,4 +132,4 @@ for (const [cx, cy, r0, r1, a0, a1] of rings) {
 }
 for (const [cx, cy, r] of discs) lines.push(floor(M("pitch_line"), Array.from({ length: 16 }, (_, s) => [cx + r * Math.cos(s / 16 * 2 * Math.PI), cy + r * Math.sin(s / 16 * 2 * Math.PI)]), LINE_LIFT, 20.8));
 export const PITCH_DESIGNS = Object.keys(designs);
-for (const name of PITCH_DESIGNS) write(`pitch_design_${name}`, [...designs[name](), ...lines]);
+for (const name of PITCH_DESIGNS) write(`pitch_design_${name}`, [...designs[name](), ...lines], true);
