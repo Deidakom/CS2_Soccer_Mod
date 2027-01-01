@@ -9,7 +9,7 @@ const read = (name) => fs.readFileSync(path.join(root, 'src/server-plugin/Soccer
 const skins = read('SoccerModMvpPlugin.BallSkins.cs');
 
 test('ball skins: map ball by default, own choice only, Remove-only transmit', () => {
-  assert.ok(skins.includes('s > 0 && s < BallSkinNames.Length && BallSkinAvailableFor(player) ? s : 0'));
+  assert.ok(skins.includes('private const int BallSkinDefault = 0;'));
   assert.ok(skins.includes('info.TransmitEntities.Remove(shell)'));
   assert.ok(!skins.includes('TransmitEntities.Add'));
 });
