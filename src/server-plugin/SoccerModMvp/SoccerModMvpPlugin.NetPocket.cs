@@ -34,19 +34,19 @@ public sealed partial class SoccerModMvpPlugin
     private bool _netDeep;
     private string NetPocketShellModel => _netDeep ? "models/soccermod/stadium/goal_net_shell_deep.vmdl" : "models/soccermod/stadium/goal_net_shell.vmdl";
     private string NetPocketSideModel => _netDeep ? "models/soccermod/stadium/goal_net_shell_deep_side.vmdl" : "models/soccermod/stadium/goal_net_shell_side.vmdl";
-    private static float NetDeepTarget(float v) => v <= 650f ? 16f * v / 650f : v <= 1100f ? 16f + (v - 650f) / 450f * 34f : 50f + (v - 1100f) / 800f * 40f;
+    private static float NetDeepTarget(float v) => v <= 650f ? 24f * v / 650f : v <= 1100f ? 24f + (v - 650f) / 450f * 51f : 75f + (v - 1100f) / 800f * 53f;
     // Measured 2026-09-29 on 27018 (net_pocket_depth): the tick integration with
     // the tangential grip reaches 0.63 of the generator's analytic peak at every
     // speed, so the plugin's spring is softer by that factor to hit the targets.
     private const float NetDeepCalibration = 0.63f;
     private static float NetDeepOmega(float v) => NetDeepCalibration * 0.522f * MathF.Max(v, 1f) / MathF.Max(NetDeepTarget(MathF.Max(v, 1f)), 0.01f);
     private const string NetPocketCollisionName = "sm2_goal_net_collision";
-    private const float NetPocketOmega = 28.6f;
-    private float NetPocketZeta => _netDeep ? 0.55f : 0.45f;
+    private const float NetPocketOmega = 19.1f;
+    private float NetPocketZeta => _netDeep ? 0.50f : 0.42f;
     private float NetPocketMaxOmega => _netDeep ? 70f : 57f;
     private const float NetPocketEdge = 45f, NetPocketMinEdge = 0.3f;
-    private float NetPocketShell => _netDeep ? 95f : 39f;
-    private float NetPocketSideShell => _netDeep ? 50f : 28f;
+    private float NetPocketShell => _netDeep ? 135f : 59f;
+    private float NetPocketSideShell => _netDeep ? 74f : 42f;
     private const float NetPocketGrip = 6f; // 1/s: the net holds the ball's motion along it
     private static readonly float[] NetPocketRows = { 0.19f, 0.42f, 0.66f, 0.89f };
     private static readonly float[] NetPocketSideCols = { 0.3f, 0.55f, 0.8f };

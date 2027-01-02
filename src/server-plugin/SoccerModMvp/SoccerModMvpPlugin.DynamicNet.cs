@@ -257,7 +257,7 @@ public sealed partial class SoccerModMvpPlugin
                     // floor as inside; the pocket then acted on it from outside and it jittered)
                     var behindBackNet = (ly - DynNetBotDepth) * DynNetBackNy + (bz - DynNetBot) * DynNetBackNz >= -2.0f;
                     var core = ly > 0.0f && ly < DynNetBotDepth && ax < DynNetHalf - 2f && bz < DynNetTop && !behindBackNet;
-                    var zone = ly > 0.0f && ly < DynNetBotDepth + 40f && ax < DynNetHalf + 40f && bz < DynNetTop + 20f;
+                    var zone = ly > 0.0f && ly < DynNetBotDepth + 140f && ax < DynNetHalf + 80f && bz < DynNetTop + 20f;
                     if (core) _netPocketEntered[g].Add(b.Ball.EntityHandle.Raw); else if (!zone) _netPocketEntered[g].Remove(b.Ball.EntityHandle.Raw);
                     if (zone && _netPocketEntered[g].Contains(b.Ball.EntityHandle.Raw)) inside = true;
                 }

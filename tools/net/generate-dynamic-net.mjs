@@ -55,9 +55,9 @@ const spots = {
 };
 // Tuned in the browser preview (owner: waves like a real net): a loose net -
 // slow waves, little damping, a pocket of ~2/3 ball diameter on a hard shot.
-const STRENGTHS = { s: 9, h: 24 };                 // pocket depth (units) of a centre hit
-const FPS = 30, DURATION = 2.0, FADE = 0.4;        // seconds
-const WAVE_C = 220, DAMPING = 3.5, PULSE = 0.14, SIGMA = 12; // membrane: u/s, 1/s, s, units
+const STRENGTHS = { s: 13.5, h: 36 };              // +50% pocket depth (units) of a centre hit
+const FPS = 30, DURATION = 2.2, FADE = 0.45;       // seconds
+const WAVE_C = 220, DAMPING = 2.6, PULSE = 0.14, SIGMA = 14; // membrane: u/s, 1/s, s, units
 
 // Ball pocket (owner 2026-09-28, "Variante 1"): on the back net the ball
 // really sinks in. The plugin (DynamicNet.cs, same constants) lets it pass
@@ -73,15 +73,13 @@ const WAVE_C = 220, DAMPING = 3.5, PULSE = 0.14, SIGMA = 12; // membrane: u/s, 1
 // side nets as well (SIDE_POCKET: the side shells move out while a ball is
 // in the goal, NetPocket.cs).
 const POCKET = DEEP
-  ? { omega: 0, zeta: 0.55, maxOmega: 70, depth: 90, shell: 95, edge: 45, minEdge: 0.3, ballR: 16.36 }
-  : { omega: 28.6, zeta: 0.45, maxOmega: 57, depth: 38, shell: 39, edge: 45, minEdge: 0.3, ballR: 16.36 };
-const SIDE_POCKET = DEEP ? { depth: 48, shell: 50 } : { depth: 26, shell: 28 };
+  ? { omega: 0, zeta: 0.50, maxOmega: 70, depth: 128, shell: 135, edge: 45, minEdge: 0.3, ballR: 16.36 }
+  : { omega: 19.1, zeta: 0.42, maxOmega: 57, depth: 57, shell: 59, edge: 45, minEdge: 0.3, ballR: 16.36 };
+const SIDE_POCKET = DEEP ? { depth: 70, shell: 74 } : { depth: 39, shell: 42 };
 // --deep: the stiffness follows the shot (same formula in NetPocket.cs,
-// NetDeepOmega): peak depth about 16 u at 650 u/s, 50 at 1100, 90 at 1900 -
-// soft shots stay small, hard ones go deep. Peak of the damped spring =
-// DEEP_PEAK * speed / omega (zeta 0.55).
+// NetDeepOmega): +50% stronger pocket depth (~24 u at 650 u/s, 75 at 1100, 128 at 1900).
 const DEEP_PEAK = 0.522;
-const deepTarget = (v) => v <= 650 ? 16 * v / 650 : v <= 1100 ? 16 + (v - 650) / 450 * 34 : 50 + (v - 1100) / 800 * 40;
+const deepTarget = (v) => v <= 650 ? 24 * v / 650 : v <= 1100 ? 24 + (v - 650) / 450 * 51 : 75 + (v - 1100) / 800 * 53;
 const deepOmega = (v) => DEEP_PEAK * Math.max(v, 1) / Math.max(deepTarget(Math.max(v, 1)), 0.01);
 const SIDE_COLS = [0.3, 0.55, 0.8], SIDE_ROWS = [0.2, 0.5, 0.8];
 const POCKET_COLS = Array.from({ length: 9 }, (_, i) => 0.064 + i * 0.872 / 8);
