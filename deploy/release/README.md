@@ -1,4 +1,4 @@
-# CS2 SoccerMod v1.1.0 — server package
+# CS2 SoccerMod — server package
 
 This archive contains everything the plugin itself needs to run: the
 compiled CounterStrikeSharp plugin, the native Metamod physics bridge

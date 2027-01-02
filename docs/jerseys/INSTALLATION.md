@@ -86,8 +86,7 @@ approved textures: Home `8`, Away `6`, and goalkeeper `1`. No number command
 is needed for the static package.
 
 There is no in-game third-person camera: `!tp` was removed on 2026-09-24
-because other players kept seeing its camera as a floating ERROR model (see
-`docs/2026-08-31-thirdperson-spec.md`). Check kits by looking at another
+because other players kept seeing its camera as a floating ERROR model. Check kits by looking at another
 player.
 
 ## Client installation and verification

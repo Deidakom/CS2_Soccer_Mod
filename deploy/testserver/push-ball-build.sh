@@ -13,7 +13,7 @@
 # script, so a piped archive would be silently discarded.
 set -euo pipefail
 
-HOST="${SOCCERMOD_HOST:-root@212.87.212.58}"
+HOST="${SOCCERMOD_HOST:?set SOCCERMOD_HOST to user@host}"
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 CS2_GAME="${CS2_GAME:-E:/SteamLibrary/steamapps/common/Counter-Strike Global Offensive/game}"
 

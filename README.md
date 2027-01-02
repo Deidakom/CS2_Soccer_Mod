@@ -8,10 +8,9 @@ A CounterStrikeSharp port of the classic SoMoE-19 Soccer Mod for
 Counter-Strike 2 — knife-only football with a native physics ball, real
 spin, match administration, a captain-pick cap system, a training menu,
 statistics, and referee tools, all on our own Workshop maps
-(stadium, indoor hall, 2v2 hall).
+(stadium, indoor hall, 2v2 hall, street court, 1v1 cage).
 
-See the [visual project overview](docs/OVERVIEW.md) and the
-[September 2026 code review](docs/REVIEW-2026-09-05.md).
+See the [visual project overview](docs/OVERVIEW.md).
 
 ## Download
 
@@ -140,11 +139,6 @@ standard AMBuild project against `hl2sdk-cs2` and `metamod-source`.
 from pinned revisions (KHook Metamod) into the release payload. Prebuilt for
 Linux and attached to every release.
 
-At runtime, CS2 1.41.8.5 (2026-09-26) runs with CounterStrikeSharp v1.0.375 on
-Metamod:Source 2.0 build 1469 (KHook); the DLL built against
-CounterStrikeSharp.API 1.0.373 runs unchanged there. See
-[docs/cs2-1.41.8.2-server-stack-2026-09-24.md](docs/cs2-1.41.8.2-server-stack-2026-09-24.md).
-
 `tools/build-public-release.ps1` assembles the installable archive from
 the built DLL and the committed `deploy/release/payload/` tree
 (everything that isn't practical to rebuild from source in CI — compiled
@@ -168,16 +162,13 @@ release automatically.
 
 The original CS:S implementation used for behavioral reference is
 [MK99MA/SoMoE-19](https://github.com/MK99MA/SoMoE-19) (originally by
-Marco Boogers). This repository is a clean-room CS2 port — it does not
-compile or redistribute any SourceMod code. Runs on the
-[CSF Football Stadium](https://steamcommunity.com/sharedfiles/filedetails/?id=3361075564)
-Workshop map, [CounterStrikeSharp](https://github.com/roflmuffin/CounterStrikeSharp),
+Marco Boogers). The CS2 plugin is a clean-room port: it does not compile or redistribute any
+SourceMod code. It uses [CounterStrikeSharp](https://github.com/roflmuffin/CounterStrikeSharp)
 and [Metamod:Source](https://www.sourcemm.net/).
 
 ## Status
 
-This is a pre-release. Back up an existing server and validate on a
-staging instance before production use. Report reproducible issues
+Back up an existing server and try an update on a test instance first. Report reproducible issues
 through the [GitHub issue tracker](https://github.com/Deidakom/CS2_Soccer_Mod/issues)
 or the [official Steam group](https://steamcommunity.com/groups/cs2soccermod).
 

@@ -42,5 +42,5 @@ python3 deploy/testserver/serverctl.py rcon 127.0.0.1 27018 /etc/cs2-soccermod-m
 systemctl status cs2-soccermod-maptest
 ```
 
-Players connect with `connect 212.87.212.58:27018` (same server password as
+Players connect with `connect <server-ip>:27018` (same server password as
 the main server). Firewall: ufw allows 27018/tcp+udp and 27023/udp.

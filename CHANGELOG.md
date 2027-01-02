@@ -5,10 +5,13 @@ All notable changes to CS2 SoccerMod are documented here. See
 
 ## [Unreleased]
 
-## [1.7.0] - 2026-10-07, updated 2027-01-01
+## [2.0.0] - 2027-01-02
 
-- Downloads rebuilt on 2027-01-01 from the current code; the changes are listed under
-  "Updated 2027-01-01" in `docs/releases/v1.7.0.md`.
+- Release notes: `docs/releases/v2.0.0.md`.
+- Repository cleanup: internal session notes, deployment logs and superseded plans removed; the
+  CS:S server plugins moved to their own repository.
+
+## [1.7.0] - 2026-10-07
 
 - Release notes: `docs/releases/v1.7.0.md`. Everything below was live on our servers.
 - The number-key menu is on by default (`css_sm2menu_keys`): every map item carries its files.
