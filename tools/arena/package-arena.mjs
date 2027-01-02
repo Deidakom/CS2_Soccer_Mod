@@ -25,7 +25,7 @@ if (MAP === "soccer_soccermod_arena") {
   const pod = "models/soccermod/atmo/spidercam.vmdl_c";
   if (exists(pod)) seeds.push(pod);
   seeds.push("models/soccermod_arena/light_ring.vmdl_c",
-    ...["stripes", "lengthwise", "diamond", "circles"].map((d) => `models/soccermod_arena/pitch_design_${d}.vmdl_c`),
+    ...["classic", "stripes", "lengthwise", "diamond", "circles"].map((d) => `models/soccermod_arena/pitch_design_${d}.vmdl_c`),
     ...["end_red", "end_blue", "side_east", "side_west"].flatMap((s) => ["lower", "upper"].map((t) => `models/soccermod/atmo/crowd_arena/${s}_${t}.vmdl_c`)),
     // bench and coach in the fans look (generate-arena-bench.mjs)
     ...["bench_red", "bench_blue", "coach_red", "coach_blue"].map((n) => `models/soccermod/atmo/crowd_arena/${n}.vmdl_c`));

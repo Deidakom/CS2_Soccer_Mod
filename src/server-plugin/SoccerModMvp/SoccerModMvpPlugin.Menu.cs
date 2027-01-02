@@ -1476,6 +1476,14 @@ public sealed partial class SoccerModMvpPlugin
                 CyclePitchDesign(p);
                 OpenStadiumSettingsMenu(p);
             });
+            if (OnArena)
+            {
+                menu.Add($"Darker green: {(DarkerGreenOf(player) ? "On" : "Off")}", p =>
+                {
+                    ToggleDarkerGreen(p);
+                    OpenStadiumSettingsMenu(p);
+                });
+            }
         }
         // 2026-10-18 owner: World Cup ball skins, per player (BallSkins.cs).
         if (BallSkinAvailableFor(player))

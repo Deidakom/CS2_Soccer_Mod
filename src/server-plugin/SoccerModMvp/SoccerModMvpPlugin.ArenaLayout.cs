@@ -34,7 +34,8 @@ public sealed partial class SoccerModMvpPlugin
         + (string.Equals(Server.MapName, ArenaFirstMapName, StringComparison.OrdinalIgnoreCase) ? ArenaFirstMapName : ArenaMapName) + "_radar_psd.vtex";
     private const string ArenaCrowdDir = "models/soccermod/atmo/crowd_arena/";
     private const string ArenaRingModel = "models/soccermod_arena/light_ring.vmdl";
-    // the four pitch designs as geometry with tiling 12-texel-per-unit grass (index = design - 1)
+    // the five pitch designs as geometry with tiling 12-texel-per-unit grass (classic + 4 patterns, skin 0 = normal, skin 1 = darker green)
+    private const string ArenaPitchDesignClassicModel = "models/soccermod_arena/pitch_design_classic.vmdl";
     private static readonly string[] ArenaPitchDesignModels =
     {
         "models/soccermod_arena/pitch_design_stripes.vmdl", "models/soccermod_arena/pitch_design_lengthwise.vmdl",
