@@ -30,8 +30,7 @@ installation requirements. The repositories include release tooling and
 assets, but they do not install either Counter-Strike game. The website
 is optional: players can organize matches through the in-game menus.
 
-For commands, use [COMMANDS.md](COMMANDS.md). For the fixes and validation
-from this review, see [REVIEW-2026-09-05.md](REVIEW-2026-09-05.md).
+For commands, use [COMMANDS.md](COMMANDS.md).
 Each repository's README describes its own build and installation path.
 
 The image is generated conceptual artwork, not a game screenshot or a

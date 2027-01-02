@@ -228,7 +228,7 @@ public sealed partial class SoccerModMvpPlugin
     // model set in the KeyValues BEFORE DispatchSpawn (the Rubikon body is
     // built from the model at spawn - SetModel afterwards is too late).
     // Never called from inside OnRoundStart (client visibility risk in the
-    // restart frame, see docs/2026-08-31-session-handoff.md).
+    // restart frame).
     private bool TrySpawnTrainingBall(CCSPlayerController owner, Vector origin, string reason)
     {
         if (!IsSupportedMap)

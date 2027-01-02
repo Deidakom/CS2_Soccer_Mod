@@ -5,6 +5,12 @@ All notable changes to CS2 SoccerMod are documented here. See
 
 ## [Unreleased]
 
+## [2.0.0] - 2027-01-02
+
+- Release notes: `docs/releases/v2.0.0.md`.
+- Repository cleanup: internal session notes, deployment logs and superseded plans removed; the
+  CS:S server plugins moved to their own repository.
+
 ## [1.7.0] - 2026-10-07
 
 - Release notes: `docs/releases/v1.7.0.md`. Everything below was live on our servers.
