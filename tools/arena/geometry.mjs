@@ -338,7 +338,8 @@ export function buildArena() {
     tunnels.push({ side: name, door: false, centre: pt(0, dF, FLOOR) });
   }
 
-  dugouts(scene);
+  // V10_DUGOUTS_REPLACED: replaced 1:1 by Blender props dugout / dugout_away in world.mjs
+  // dugouts(scene);
 
   return { scene, screens, tunnels, arc };
 }

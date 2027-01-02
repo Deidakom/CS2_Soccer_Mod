@@ -54,29 +54,8 @@ export function buildCrown(scene) {
     }
   }
 
-  // Tilted, segmented banks with dark visors, clear of the video walls and cable sockets.
-  for(const i of TRUSS_STATIONS) {
-    const s=station(i), tangent=[-s.ny,s.nx,0], outward=[s.nx,s.ny,0];
-    const origin=P(i,230,roofZ(i,1)-32);
-    if(Math.abs(origin[0])<350 || Math.abs(Math.abs(origin[1])-1989)<75) continue;
-    // A bank is 170 wide. Slide it along the roof edge until it is 12 clear of the nearest waving banner.
-    const clear=85+BANNER.width/2+12;
-    let slide=0;
-    for(const b of BANNERS) {
-      const to=[b.x-origin[0],b.y-origin[1],0], along=to[0]*tangent[0]+to[1]*tangent[1];
-      if(Math.hypot(to[0],to[1])<clear+40 && Math.abs(along)<clear) slide=along-(along>0?1:-1)*clear;
-    }
-    const at=(x,d,h)=>add(origin,add(mul(tangent,x+slide),[s.nx*d,s.ny*d,h]));
-    for(const x of [-55,55]) beam(dark,at(x,16,5),at(x,16,-38),8);
-    const panel=(d,h)=>[at(-85,d,h),at(85,d,h),at(85,d-28,h+45),at(-85,d-28,h+45)];
-    scene.prism(dark,panel(9,-57),panel(29,-55),80,shell);
-    const normal=add(mul(outward,-1),[0,0,-.62]);
-    for(const x of [-40,40]) {
-      scene.quad(metal("floodlight"),at(x-38,5,-54),at(x+38,5,-54),
-        at(x+38,-19,-15),at(x-38,-19,-15),uv,normal,shell);
-    }
-    beam(white,at(-85,-18,-12),at(85,-18,-12),7);
-  }
+  // Legacy procedural floodlight banks disabled in V11: replaced by unified Blender
+  // roof_floodlight_bank props placed cleanly in world.mjs (clear of scoreboards & banners).
 
   // Four overlapping ribbons above the existing banner tops. The open lower
   // concourse and all gate widths stay unchanged. Continuous seams wrap at N.

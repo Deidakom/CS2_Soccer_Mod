@@ -1,12 +1,12 @@
 // SoccerMod Arena "stadium world": what lies behind the stands. Players' tunnels behind both tunnel
 // heads, the mixed zone, a corridor with the two team rooms on each long side (east = home, west =
 // away), the concourse ring under the upper tier with gates to the plaza, and the placed Blender
-// props (tools/blender). Nothing here touches the pitch box (±1300 × ±1700).
+// props (tools/blender). Nothing here touches the pitch box (Â±1300 Ã— Â±1700).
 //
 // Local frame per tunnel: d outwards from the front curve (the stands' own d), w along the ring
 // (counter-clockwise), z up. Both long sides are straight within |w| < 450 at every d used here
 // (the curve bends less than a unit), so rooms are plain boxes in that frame.
-import { P, station, RING, FLOOR, BACKWALL } from "./layout.mjs";
+import { P, station, RING, FLOOR, BACKWALL, TRUSS_STATIONS, roofD, roofZ, BOXES, BANNER, BANNERS } from "./layout.mjs";
 import { Scene, vec } from "./lib/mesh.mjs";
 
 const { N } = RING;
@@ -22,7 +22,7 @@ export const INTERIOR = {
   concourse: { d0: 1150, d1: BACKWALL.d1 - 4, top: 260 },
   doorTop: 112,
 };
-// gates through the facade: station ranges (w ±175 on the long sides)
+// gates through the facade: station ranges (w Â±175 on the long sides)
 // 2026-10-18 owner: the west gate (where the car park was) is a closed door - the team entrance
 export const GATES = [0, N / 4, N / 2, (3 * N) / 4].map((c, k) => ({ from: c - 2, to: c + 2, centre: c, open: k !== 2, letter: "ABCD"[k] }));
 export const TEAMS = [{ i0: 0, side: "east", team: "home" }, { i0: N / 2, side: "west", team: "away" }];
@@ -39,7 +39,7 @@ export function frame(i0) {
 export function buildWorld() {
   const scene = new Scene(), lights = [];
   const I = INTERIOR, F = FLOOR;
-  // axis box in a local frame: d0..d1 × w0..w1 × z0..z1
+  // axis box in a local frame: d0..d1 Ã— w0..w1 Ã— z0..z1
   const box = (material, f, d0, d1, w0, w1, z0, z1, uv = 64, skip = []) => {
     const c = (d, w, z) => f.at(d, w, z);
     scene.prism(material, [c(d0, w0, z0), c(d1, w0, z0), c(d1, w1, z0), c(d0, w1, z0)], [c(d0, w0, z1), c(d1, w0, z1), c(d1, w1, z1), c(d0, w1, z1)], uv, { solid: true }, skip);
@@ -95,7 +95,7 @@ export function buildWorld() {
     wallAcross(WM("wall_white"), f, H.d1, -H.half - 8, H.half + 8, F, H.top, [[-C.half, C.half]]);
     for (const s of [-1, 1]) box(WM("wall_white"), f, H.d0, H.d1, s > 0 ? H.half : -H.half - 8, s > 0 ? H.half + 8 : -H.half, F, H.top);
     box(WM("ceiling_tile"), f, H.d0 - 8, H.d1 + 8, -H.half - 8, H.half + 8, H.top, H.top + 8, 64);
-    ceilingLights(f, H.d0, H.d1, -H.half, H.half, H.top, 160, 210, "0.08", "300");
+    ceilingLights(f, H.d0, H.d1, -H.half, H.half, H.top, 160, 210, "0.22", "340");
     // ---- corridor to the concourse, team rooms on both sides
     box(WM("floor_concourse"), f, H.d1, C.d1, -C.half, C.half, F, F + 1, 128, ["bottom"]);
     for (const s of [-1, 1]) wallAlong(WM("wall_white"), f, s > 0 ? C.half : -C.half - 8, H.d1 + 8, C.d1, F, H.top, [R.door]);
@@ -116,9 +116,9 @@ export function buildWorld() {
       wallAcross(locker ? teamWall : WM("wall_white"), f, R.d0 - 8, s > 0 ? w0 : w0 - 8, s > 0 ? w1 + 8 : w1, F, H.top);   // stop at the corridor wall (w +-72)
       wallAcross(locker ? teamWall : WM("wall_white"), f, R.d1, s > 0 ? w0 : w0 - 8, s > 0 ? w1 + 8 : w1, F, H.top);
       box(locker ? teamWall : WM("wall_white"), f, R.d0, R.d1, s > 0 ? R.w1 : -R.w1 - 8, s > 0 ? R.w1 + 8 : -R.w1, F, H.top);
-      // the corridor wall (w ±64..72, door at R.door) is the room's inner wall: rooms start at w ±72
+      // the corridor wall (w Â±64..72, door at R.door) is the room's inner wall: rooms start at w Â±72
       box(WM("ceiling_tile"), f, R.d0 - 8, R.d1 + 8, w0 - 8, w1 + 8, H.top, H.top + 8, 64);
-      ceilingLights(f, R.d0, R.d1, w0, w1, H.top, 120, 116, "0.15", "280");
+      ceilingLights(f, R.d0, R.d1, w0, w1, H.top, 120, 116, "0.24", "320");
     }
   }
 
@@ -179,14 +179,15 @@ export function placedProps() {
   for (const { i0, team } of TEAMS) {
     const f = frame(i0), at = (d, w) => f.at(d, w, FLOOR).slice(0, 2), sfx = team === "away" ? "_away" : "";
     const toPitch = f.yaw + 180, outward = f.yaw, plusW = f.yaw + 90, minusW = f.yaw - 90;
-    // players' tunnel: the sign over the exit (read when walking out), crests either side of the mouth
-    face("tunnel_sign", at(70, 0), outward, I.tunnel.top - 15, false);   // bottom edge 12 over a player
+    // players' tunnel: illuminated sign clear of the walkout arch ribs, crests either side of the mouth
+    face("tunnel_sign", at(105, 0), outward, I.tunnel.top - 15, false);   // bottom edge 12 over a player
     for (const w of [-200, 200]) face("crest" + sfx, at(I.hall.d0 + 1, w), outward, FLOOR + 120, false);
     // locker room (-w side): lockers along the back wall and the side wall, tactics board, crest
     const R = I.rooms;
     for (const w of [-R.w1 + 90, -R.w1 + 240]) face("locker_bank" + sfx, at(R.d1 - 32, w), toPitch);
     for (const d of [R.d0 + 90, R.d0 + 240]) face("locker_bank" + sfx, at(d, -R.w1 + 32), plusW);
-    face("tactics_board", at(R.d0 + 70, -R.w0 - 120), outward);
+    face("tactics_board" + sfx, at(R.d0 + 70, -R.w0 - 120), outward);
+    face("locker_bench" + sfx, at(R.d0 + 185, -R.w0 - 155), toPitch);
     // warm-up / physio room (+w side)
     for (const d of [R.d0 + 80, R.d0 + 200]) face("massage_table", at(d, R.w1 - 70), minusW);
     for (const w of [R.w0 + 80, R.w0 + 150, R.w0 + 220]) face("exercise_bike" + sfx, at(R.d1 - 60, w), outward + 90);
@@ -305,6 +306,76 @@ export function placedProps() {
   // ---- inside the stadium: TV cameras, ball boy stools (owner 2026-10-18: no corner flags) ----------
   for (const [x, y, facing] of [[1460, -700, 180], [1460, 700, 180], [-1460, 1300, 0], [1460, 300, 180], [0, 1930, 270], [0, -1930, 90]]) face("tv_camera", [x, y], facing);
   for (const [x, y, facing] of [[1330, -1300, 180], [1330, 1300, 180], [-1330, -1100, 0], [-1330, 1100, 0], [700, 1740, 270], [-700, -1740, 90]]) face("ballboy_stool", [x, y], facing);
+
+  // ---- V10 Blender Stadium Assets (sidelines, goals, tunnels, VIP balconies, roof lights/PA) --
+  // 1:1 replacement dugouts matching geometry.mjs DUGOUTS & generate-arena-bench.mjs substitutes
+  put("dugout", -1540, 341, 0);
+  put("dugout_away", -1540, -344, 0);
+
+  // VAR Review Station & Official Matchball Plinths at midfield / tunnel exits
+  put("var_booth", -1522, -118, 14);
+  put("matchball_plinth", -1488, 0, 0);
+  put("matchball_plinth_away", 1488, 0, 180);
+
+  // Illuminated Players' Tunnel Walkout Portal Arches (West & East)
+  put("tunnel_walkout_arch", -1590, 0, 0);
+  put("tunnel_walkout_arch_away", 1590, 0, 180);
+
+  // V11: Zero objects on the pitch! No goal_pro_frame on the pitch (keep existing clean goal).
+
+  // Broadcast Jib Camera Cranes — placed well BEHIND the pitch border so the jib arm never overhangs the pitch
+  put("sideline_jib_cam", -1545, 620, -26);
+  put("sideline_jib_cam", 320, 1875, -115);
+  put("sideline_jib_cam", -320, -1875, 65);
+
+  // Goal & Sideline Pyro / Confetti Cannon Pods — all placed OUTSIDE the pitch border on the red track
+  for (const [x, y, yaw, away] of [
+    [-1452, 165, -10, false], [-1452, 515, -12, false],
+    [-1452, -165, 10, true], [-1452, -515, 12, true],
+    [-280, 1725, -90, false], [280, 1725, -90, false],
+    [-280, -1725, 90, true], [280, -1725, 90, true],
+  ]) put(away ? "stadium_pyro_cannon_away" : "stadium_pyro_cannon", x, y, yaw);
+
+  // 3D VIP Executive Balconies along the mid-tier VIP lounges (East & West long sides)
+  for (const [iSide, facing] of [[0, 180], [N / 2, 0]]) {
+    const f = frame(iSide);
+    for (const w of [-640, -510, -380, -250, -120, 120, 250, 380, 510, 640]) {
+      const p = f.at(BOXES.d - 28, w, BOXES.z0);
+      put(p[1] < 0 ? "stand_vip_balcony_away" : "stand_vip_balcony", p[0], p[1], facing, false, p[2]);
+    }
+  }
+
+  // Unified Roof LED Floodlight Banks (replaces legacy crown.mjs banks, clear of scoreboards & banners) + PA Arrays
+  for (const i of TRUSS_STATIONS) {
+    const s = station(i), yaw = (Math.atan2(-s.ny, -s.nx) * 180) / Math.PI;
+    const tangent = [-s.ny, s.nx, 0];
+    const p = P(i, roofD(1) + 15, roofZ(i, 1) - 32);
+    // Keep clear of both scoreboards (|x| < 430) and Spidercam anchors (|y| ~ 1989)
+    const clearOfScoreboard = Math.abs(p[0]) >= 430 && Math.abs(Math.abs(p[1]) - 1989) >= 85;
+    if (clearOfScoreboard) {
+      const clearDist = 72 + BANNER.width / 2 + 16;
+      let slide = 0;
+      for (const b of BANNERS) {
+        const dx = b.x - p[0], dy = b.y - p[1];
+        const along = dx * tangent[0] + dy * tangent[1];
+        if (Math.hypot(dx, dy) < clearDist + 45 && Math.abs(along) < clearDist) {
+          slide = along - (along > 0 ? 1 : -1) * clearDist;
+        }
+      }
+      put(
+        s.ny < 0 ? "roof_floodlight_bank_away" : "roof_floodlight_bank",
+        p[0] + tangent[0] * slide,
+        p[1] + tangent[1] * slide,
+        yaw,
+        false,
+        p[2]
+      );
+    }
+    if (i % 4 === 0 && Math.abs(p[0]) >= 430) {
+      const pa = P(i, roofD(0.75), roofZ(i, 0.75) - 18);
+      put("roof_pa_array", pa[0], pa[1], yaw, false, pa[2]);
+    }
+  }
   return out;
 }
 
